@@ -1,0 +1,46 @@
+.gradle/
+.kotlin/
+**/build/
+local.properties
+.tooling/
+*.jks
+*.keystore
+*.hprof
+.idea/
+consented-test-data/
+
+.preview-build-paused
+
+# Public Firebase client config is local until the intended project is approved.
+auth.local.properties
+google-services.json
+
+# Local friend emulator tooling and logs
+/local-friend-network/node_modules/
+/*-debug.log
+/local-friend-network/*-debug.log
+/local-friend-network/.env
+/local-friend-network/.env.*
+/local-friend-network/.secret.local
+
+# Local-only runtime configuration and captured verification
+.env
+.env.*
+!.env.example
+*.p12
+*.pem
+*.key
+*.aab
+*.apk
+*service-account*.json
+*firebase-adminsdk*.json
+hosting/plan.local.json
+hosting/trust.local.json
+
+# Local verification, emulator state and private operator files
+__pycache__/
+*.pyc
+.firebase/
+.secret.local
+*.pfx
+*.der
