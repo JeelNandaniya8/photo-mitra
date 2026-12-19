@@ -1,0 +1,43 @@
+<resources>
+    <string name="eth_title">Wallet proof for offline pairing</string>
+    <string name="eth_account_title">Optional wallet verification</string>
+    <string name="eth_account_disclosure">The signing request includes the wallet address, a random account ID and the public device key ID. The verified link stays in Photo Mitra on this phone. Signing is free and sends no transaction, photo or face reference.</string>
+    <string name="eth_scope">A signature shows control of the wallet. Friend approval, identity checks and photo permissions are separate.</string>
+    <string name="eth_new_address">New Ethereum wallet address</string>
+    <string name="eth_replace">Change wallet</string>
+    <string name="eth_replace_confirm">Current wallet: %1$s\n\nNew wallet: %2$s\n\nYour current link stays active until you verify the new signature.</string>
+    <string name="eth_request_wallet">Wallet to sign with: %1$s</string>
+    <string name="eth_prior_wallet">Current linked wallet: %1$s</string>
+    <string name="eth_disconnect_confirm">Remove the saved proof and any active signing request from this phone? Files you exported and wallet app permissions stay separate.</string>
+    <item name="eth_account_open" type="id" />
+    <item name="eth_replace" type="id" />
+    <string name="eth_intro">Link an Ethereum wallet to this phone’s device key with an EIP-712 signature.</string>
+    <string name="eth_disclosure">The request includes your wallet address and public device key ID. Signing sends no photos or face reference and uses no gas. You can choose to include this proof in an encrypted friend reply. Your friend checks its wallet signature and device key before accepting.</string>
+
+    <string name="eth_address">Ethereum wallet address</string>
+    <string name="eth_prepare">Prepare signing request</string>
+    <string name="eth_sign_help">Export the request and review it in a wallet tool that supports EIP-712 typed data. Sign with the address you entered, then import its response file or paste the signature within 15 minutes. Check the Photo Mitra purpose and Sepolia domain before signing.</string>
+    <string name="eth_export">Export signing request</string>
+    <string name="eth_signature">Wallet signature</string>
+    <string name="eth_verify">Verify wallet signature</string>
+    <string name="eth_verified">Wallet linked on this phone</string>
+    <string name="eth_disconnect">Remove local wallet proof</string>
+    <string name="eth_cancel">Cancel signing request</string>
+    <string name="eth_working">Checking on this phone…</string>
+    <string name="eth_failed">Couldn’t verify or save this request. Check the address, signature and expiry, then try again.</string>
+    <string name="eth_exported">Signing request saved. Review its contents in your wallet tool.</string>
+    <item name="eth_address" type="id" />
+    <item name="eth_prepare" type="id" />
+    <item name="eth_export" type="id" />
+    <item name="eth_signature" type="id" />
+    <item name="eth_verify" type="id" />
+    <item name="eth_disconnect" type="id" />
+    <item name="eth_cancel" type="id" />
+    <item name="eth_open" type="id" />
+    <string name="eth_renew">Prepare fresh signing request</string>
+    <item name="eth_renew" type="id" />
+    <string name="eth_import">Import wallet response</string>
+    <string name="eth_result_ready">Wallet response received. Review it and tap Verify wallet signature.</string>
+    <string name="eth_expired">This signing request expired or the phone’s clock changed. Prepare a fresh request.</string>
+    <item name="eth_import" type="id" />
+</resources>

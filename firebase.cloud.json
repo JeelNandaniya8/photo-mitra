@@ -1,0 +1,24 @@
+{
+  "functions": {
+    "source": "local-friend-network",
+    "ignore": [
+      "node_modules",
+      "**/.git/**",
+      "*.test.js",
+      "hosted.js",
+      "*-debug.log",
+      ".env*",
+      ".secret*",
+      "cloud.env.example",
+      "run-maintenance.js",
+      "*.pem",
+      "*.key",
+      "*service-account*.json",
+      "*firebase-adminsdk*.json"
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}

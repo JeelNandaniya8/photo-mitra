@@ -1,0 +1,273 @@
+package org.jeelunbound.photofriends
+
+import android.Manifest
+import android.app.Activity
+import android.content.ContentResolver
+import android.content.ContentUris
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Outline
+import android.graphics.Rect
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
+import android.util.Size
+import android.view.View
+import android.view.ViewOutlineProvider
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
+import android.view.ViewGroup
+import android.view.ScaleGestureDetector
+import android.view.MotionEvent
+import android.widget.ImageView
+import android.widget.ScrollView
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+
+internal fun Activity.photoAccess(): Boolean =
+    checkSelfPermission(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED ||
+        (Build.VERSION.SDK_INT >= 34 && checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED)
+
+internal data class GalleryPhoto(val uri: Uri?, val sample: Int?, val time: Long)
+internal data class GalleryFocus(val photo: GalleryPhoto, val keyboard: Boolean, val accessibility: Boolean)
+
+// Programmatic-only view: requires its owning activity and lifecycle callback; never XML-inflated.
+@android.annotation.SuppressLint("ViewConstructor")
+internal class PhotoGrid(private val owner: Activity, private val status: (Int?, Boolean) -> Unit) : ScrollView(owner) {
+    private val worker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>())
+    private val body = column(owner)
+    private var generation = 0
+    private var restoreY = 0
+    var page = 0
+    var onPage: (Int)->Unit = {}
+    var densityStep = 0
+    private val pinch = ScaleGestureDetector(owner,object:ScaleGestureDetector.SimpleOnScaleGestureListener(){
+        private var factor=1f
+        override fun onScaleBegin(detector:ScaleGestureDetector):Boolean { factor=1f;return true }
+        override fun onScale(detector:ScaleGestureDetector):Boolean {
+            factor*=detector.scaleFactor
+            if(factor in .77f..1.28f) return true
+            val next=(densityStep + if(factor>1) -1 else 1).coerceIn(-1,2)
+            if(next!=densityStep) {
+                val relative=(scrollY+detector.focusY)/body.height.coerceAtLeast(1)
+                val focus=detector.focusY
+                densityStep=next
+                for(i in 0 until body.childCount) body.getChildAt(i).requestLayout()
+                body.viewTreeObserver.addOnGlobalLayoutListener(object:android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                    override fun onGlobalLayout() {
+                        body.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                        scrollTo(0,(relative*body.height-focus).toInt())
+                    }
+                })
+            }
+            factor=1f
+            return true
+        }
+    })
+    override fun dispatchTouchEvent(ev: MotionEvent):Boolean {
+        pinch.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+    override fun onInterceptTouchEvent(ev:MotionEvent) = pinch.isInProgress || super.onInterceptTouchEvent(ev)
+    var onFocusedPhotoOpened: ((GalleryFocus) -> Unit)? = null
+    init {
+        isFillViewport = true
+        clipToPadding = false
+        setPadding(0, 0, 0, owner.px(22))
+        addView(body, FrameLayout.LayoutParams(-1, -2))
+    }
+
+    fun load(sample: Boolean, scrollRestore: Int? = null, restoreFocus: GalleryFocus? = null) {
+        val request = ++generation
+        restoreY = scrollRestore ?: scrollY
+        worker.queue.clear()
+        if (body.childCount == 0) body.addView(owner.text(owner.getString(R.string.library_loading), 15f, color = R.color.secondary).apply {
+            setPadding(owner.px(22), owner.px(14), owner.px(22), 0)
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        })
+        if (!sample && !owner.photoAccess()) { body.removeAllViews(); status(null, false); return }
+        val requestedPage=page
+        worker.execute {
+            var more=false
+            var actualPage=requestedPage
+            val photos: List<GalleryPhoto>? = try {
+                if (sample) (1..6).filter { owner.assets.list("samples")?.contains("photo$it.jpg") == true }.map { GalleryPhoto(null, it, 0) }
+                else {
+                    val options = Bundle().apply {
+                        putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media._ID))
+                        putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
+                    }
+                    requireNotNull(owner.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED), options, null)).use { cursor ->
+                        actualPage=actualPage.coerceIn(0, maxOf(0,cursor.count-1)/60)
+                        cursor.moveToPosition(actualPage*60-1)
+                        more=cursor.count-actualPage*60>60
+                        buildList<GalleryPhoto> { while (size < 60 && cursor.moveToNext()) add(GalleryPhoto(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cursor.getLong(0)), null, cursor.getLong(1).coerceIn(0L, System.currentTimeMillis() / 1000) * 1000)) }
+                    }
+                }
+            } catch (_: Exception) { null }
+            owner.runOnUiThread {
+                if (!owner.isDestroyed && request == generation) {
+                    body.removeAllViews()
+                    status(photos?.size, sample)
+                    if (photos == null) body.addView(column(owner).apply {
+                        setPadding(owner.px(22), owner.px(20), owner.px(22), 0)
+                        addView(owner.text(owner.getString(R.string.library_failed), 16f, color = R.color.secondary))
+                        addView(owner.button(owner.getString(R.string.inbox_retry), false) { load(sample) }, block(owner, 8))
+                    })
+                    else {
+                        page=actualPage
+                        if(!sample) onPage(page)
+                        fun jump(index:Int) {
+                            page=index
+                            body.removeAllViews()
+                            load(false,0)
+                        }
+                        if(!sample && page>0) body.addView(owner.button("Newer photos",false){jump(page-1)},block(owner))
+                        render(photos, sample, request, restoreFocus)
+                        if(more) body.addView(owner.button("Older photos",false){jump(page+1)},block(owner))
+                    }
+                    post { scrollTo(0, restoreY) }
+                }
+            }
+        }
+    }
+
+    private fun render(photos: List<GalleryPhoto>, sample: Boolean, request: Int, restoreFocus: GalleryFocus?) {
+        if (photos.isEmpty()) {
+            body.addView(owner.text(owner.getString(R.string.library_empty), 18f, true).apply {
+                setPadding(owner.px(22), owner.px(18), owner.px(22), 0)
+            }, block(owner))
+            return
+        }
+        val today = LocalDate.now()
+        val groups = photos.withIndex().groupBy { if (sample) today else Instant.ofEpochMilli(it.value.time).atZone(ZoneId.systemDefault()).toLocalDate() }
+        for ((date, items) in groups) {
+            val title = if (sample) owner.getString(R.string.sample_collection) else when (date) {
+                today -> owner.getString(R.string.today)
+                today.minusDays(1) -> owner.getString(R.string.yesterday)
+                else -> date.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+            }
+            body.addView(owner.text(title, 16f, true).apply {
+                isAccessibilityHeading = true
+                setPadding(owner.px(20), owner.px(10), owner.px(20), owner.px(8))
+            })
+            val grid = object: ViewGroup(owner) {
+                private var cols=1
+                private var side=0
+                private var lead=0
+                private var spread=false
+                private val gap=owner.px(5)
+                private val gutter=owner.px(12)
+                override fun onMeasure(w:Int,h:Int) {
+                    val width=MeasureSpec.getSize(w)
+                    val span=width-2*gutter
+                    val wide=resources.configuration.run {screenWidthDp>=560 && screenWidthDp>screenHeightDp}
+                    val regular=if(sample && !wide) 2 else (span/owner.px(110)).coerceIn(2,6)
+                    cols=(regular+densityStep).coerceIn(1,minOf(childCount,maxOf(1,span/owner.px(72))))
+                    spread=!wide && cols==3 && densityStep==0 && childCount>=6 && childCount%3==0
+                    lead=if(!wide && (cols==1 || (densityStep==0 && childCount>=4 && childCount%cols==1))) 1 else 0
+                    side=(span+gap)/cols-gap
+                    val hero=minOf((span*.66f).toInt(),owner.px(354))
+                    val rows=(childCount-lead+cols-1)/cols + if(spread) 1 else 0
+                    for(i in 0 until childCount) {
+                        if(spread && i==0) {
+                            val big=MeasureSpec.makeMeasureSpec(side*2+gap,MeasureSpec.EXACTLY)
+                            getChildAt(i).measure(big,big)
+                            continue
+                        }
+                        val big=i<lead || cols==1
+                        getChildAt(i).measure(MeasureSpec.makeMeasureSpec(if(big) span else side,MeasureSpec.EXACTLY),
+                            MeasureSpec.makeMeasureSpec(if(big) hero else side,MeasureSpec.EXACTLY))
+                    }
+                    setMeasuredDimension(width,lead*(hero+gap)+rows*((if(cols==1) hero else side)+gap))
+                }
+                override fun onLayout(c:Boolean,l:Int,t:Int,r:Int,b:Int) {
+                    for(i in 0 until childCount){
+                        val view=getChildAt(i)
+                        val j=when {
+                            !spread -> (i-lead).coerceAtLeast(0)
+                            i==0 -> 0
+                            i==1 -> 2
+                            i==2 -> 5
+                            else -> i+3
+                        }
+                        val x=gutter+(j%cols)*(side+gap)
+                        val y=if(i<lead) 0 else lead*(getChildAt(0).measuredHeight+gap)+j/cols*(view.measuredHeight+gap)
+                        val start=if(layoutDirection==LAYOUT_DIRECTION_RTL) width-x-view.measuredWidth else x
+                        view.layout(start,y,start+view.measuredWidth,y+view.measuredHeight)
+                    }
+                }
+            }
+            body.addView(grid, block(owner))
+            for ((index, photo) in items) {
+                val image = ImageView(owner).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = owner.fill(R.color.outline, 12)
+                    clipToOutline = true
+                    outlineProvider = object : ViewOutlineProvider() { override fun getOutline(view: View, outline: Outline) { outline.setRoundRect(0, 0, view.width, view.height, owner.px(12).toFloat()) } }
+                    contentDescription = owner.getString(R.string.photo_description, index + 1)
+                    isFocusable = true
+                    setOnClickListener {
+                        val keyboardFocus = isFocused && !isInTouchMode
+                        if (keyboardFocus || isAccessibilityFocused) {
+                            onFocusedPhotoOpened?.invoke(GalleryFocus(photo, keyboardFocus, isAccessibilityFocused))
+                        }
+                        val intent = Intent(owner, PhotoViewerActivity::class.java).putExtra("position", index + 1)
+                        if (photo.sample != null) intent.putExtra("sample", photo.sample) else intent.data = photo.uri
+                        intent.putStringArrayListExtra("tiles",ArrayList(photos.map { it.sample?.toString() ?: it.uri.toString() }))
+                        intent.putExtra("sourceRect",IntArray(2).also { getLocationOnScreen(it) }+intArrayOf(width,height))
+                        owner.startActivity(intent, android.app.ActivityOptions.makeCustomAnimation(owner,0,0).toBundle())
+                    }
+                }
+                grid.addView(image)
+                if (restoreFocus?.photo == photo) restoreTileFocus(image, request, !sample, restoreFocus)
+                worker.execute {
+                    val bitmap = try {
+                        if (photo.sample != null) {
+                            owner.samplePrint(photo.sample)
+                        } else if (owner.photoAccess()) owner.contentResolver.loadThumbnail(requireNotNull(photo.uri), if(index==0) Size(820,820) else Size(420,420), null) else null
+                    } catch (_: Exception) { null }
+                    owner.runOnUiThread { if (!owner.isDestroyed && request == generation && (sample || owner.photoAccess())) {
+                        image.setImageBitmap(bitmap)
+                        if(bitmap==null) image.setImageResource(android.R.drawable.ic_dialog_alert)
+                        if(index<8 && restoreY==0) image.appear(5,190)
+                    } }
+                }
+            }
+        }
+    }
+
+    // Restore only the tile that held accessibility focus before its viewer opened.
+    // A rebuilt grid replaces its View, so the framework cannot restore the old node.
+    @android.annotation.SuppressLint("AccessibilityFocus")
+    private fun restoreTileFocus(image: ImageView, request: Int, needsGalleryAccess: Boolean, focus: GalleryFocus) {
+        image.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(view: View, left: Int, top: Int, right: Int, bottom: Int,
+                                        oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
+                if (view.width == 0 || view.height == 0) return
+                view.removeOnLayoutChangeListener(this)
+                view.post {
+                    if (request != generation || !view.isShown || (needsGalleryAccess && !owner.photoAccess())) return@post
+                    val restoreKeyboard = focus.keyboard && !view.isInTouchMode
+                    if (!restoreKeyboard && !focus.accessibility) return@post
+                    if (!view.getGlobalVisibleRect(Rect())) {
+                        view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height), true)
+                    }
+                    if (restoreKeyboard) view.requestFocus()
+                    if (focus.accessibility) {
+                        view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+                    }
+                }
+            }
+        })
+    }
+
+    fun dispose() { generation++; worker.shutdownNow() }
+}

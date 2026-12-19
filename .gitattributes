@@ -1,0 +1,6 @@
+# Preserve the exact upstream bytes used by the notice and model checks.
+docs/third-party/limiter-LICENSE.txt -text
+*.onnx binary
+*.jar binary
+gradlew text eol=lf
+*.sh text eol=lf

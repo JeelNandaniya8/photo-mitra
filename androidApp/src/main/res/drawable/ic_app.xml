@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp" android:height="72dp" android:viewportWidth="72" android:viewportHeight="72">
+    <path android:fillColor="@color/brand_icon_background" android:pathData="M18,0H54Q72,0 72,18V54Q72,72 54,72H18Q0,72 0,54V18Q0,0 18,0Z"/>
+    <group android:translateX="-18" android:translateY="-18">
+    <path android:fillColor="#68BCD3" android:pathData="M31,43 Q28,44 29,48 L35,72 Q36,76 40,75 L62,69 Q66,68 65,64 L58,39 Q57,36 53,37 Z"/>
+    <path android:fillColor="#0F384B" android:strokeColor="#0F384B" android:strokeWidth="4" android:pathData="M47,34 Q43,33 42,38 L37,63 Q36,68 41,69 L68,75 Q73,76 74,71 L80,46 Q81,41 76,40 Z"/>
+    <path android:fillColor="#DCF2F6" android:pathData="M47,34 Q43,33 42,38 L37,63 Q36,68 41,69 L68,75 Q73,76 74,71 L80,46 Q81,41 76,40 Z"/>
+    <path android:fillColor="#E8884B" android:pathData="M62,48a6,6 0,1 0,12 0a6,6 0,1 0,-12 0"/>
+    <path android:fillColor="#368EAF" android:pathData="M40,49 Q53,47 61,61 L69,73 L41,68 Q36,67 37,63 Z"/>
+    <path android:fillColor="#1A6380" android:pathData="M43,68 Q60,52 77,57 L74,71 Q73,76 68,75 Z"/>
+    <path android:fillColor="#0F384B" android:pathData="M40,63 Q47,55 52,62 L55,66 L63,61 Q70,57 74,65 L73,70 Q72,74 68,73 L41,67 Z"/>
+    </group>
+</vector>

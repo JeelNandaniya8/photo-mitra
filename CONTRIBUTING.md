@@ -1,0 +1,9 @@
+# Contributing
+
+This is an unpublished Android project. Work in the child checkout only. Discuss protocol, data lifecycle and permission changes with the owner first. Keep changes small and use fictional fixtures. Never include a private gallery, credentials, raw logs or generated packages. Add a regression covering the failure and document what remains untested. Check readable labels, large text, cancellation, revoked access and account boundaries where applicable.
+
+Use the README setup. The manual workflow is for a separately approved standalone repository with SDK 37.0, Build Tools 36.0.0, JDK 17 and Node 22 preinstalled. It has read-only repository permissions and no deploy step. Run local Firebase and device journeys separately with dedicated emulators. A green local run does not authorize staging, release or publication. Review any new dependency's licence, provenance, locked version and transitive changes. Follow [conduct](CODE_OF_CONDUCT.md) and [security](SECURITY.md).
+
+To include local server integration, start the demo emulators per CONNECTED_ARCHITECTURE.md with the private JVM executable and demo-only attestation switch enabled, then set PM_LOOPBACK_INTEGRATION=1 for the local script. The excluded multi-phase relay seed is run separately with the device fixture. No local test role or test root may be copied into release.
+
+Before proposing a public candidate run `python3 scripts/source_preflight.py` inside the child project. Manually review screenshot and sample redistribution rights, model provenance and transitive notices. Review only the intended standalone tree and its history. Exclude private configs, signing materials, device evidence and local verification logs. Confirm a tested private reporting channel and backup responder before publication. No contribution licence or publication approval is implied.

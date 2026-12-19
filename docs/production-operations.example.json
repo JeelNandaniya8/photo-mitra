@@ -1,0 +1,55 @@
+{
+  "purpose": "Review worksheet only. This file does not create or schedule resources.",
+  "environment": "staging",
+  "projectId": null,
+  "region": "us-central1",
+  "firestoreAdmission": {
+    "document": "control/connected",
+    "fields": { "metadata": false, "deletion": false, "registration": false, "trustApproval": null }
+  },
+  "privateRegistration": {
+    "enabled": false,
+    "reviewedAppBinding": null,
+    "canonicalServiceUrl": null,
+    "approvedTrustSecretVersion": null,
+    "registrationInvoker": "pm-friend-api",
+    "refreshInvoker": "pm-refresh-trigger",
+    "registrationRuntime": "pm-register",
+    "refreshRuntime": "pm-refresh"
+  },
+  "identities": {
+    "caller": {
+      "accountName": "pm-friend-api",
+      "function": "friendNetworkHttps",
+      "needs": ["Firestore metadata transactions", "Firebase Auth users.get"],
+      "exclude": ["Auth writes", "Secret Manager access", "IAM administration"]
+    },
+    "maintenance": {
+      "accountName": "pm-friend-maintenance",
+      "function": "trustedMaintenance",
+      "needs": ["Firestore cleanup transactions", "Firebase Auth users.get/update/delete"],
+      "exclude": ["Secret Manager access", "IAM administration", "Deploy permissions"]
+    },
+    "scheduler": {
+      "accountName": "pm-friend-scheduler",
+      "role": "roles/run.invoker",
+      "scope": "trustedMaintenance Cloud Run service only",
+      "exclude": ["Firestore access", "Firebase Auth access", "Secret Manager access"]
+    }
+  },
+  "maintenanceProposal": {
+    "enabled": false,
+    "schedule": "*/15 * * * *",
+    "timeZone": "Etc/UTC",
+    "httpMethod": "POST",
+    "uri": null,
+    "oidcAudience": null,
+    "oidcServiceAccount": null
+  },
+  "approvalRequired": {
+    "completedDeletionRetentionDays": null,
+    "accountTombstoneRetentionDays": null,
+    "platformLogRetentionDays": null,
+    "deletionAndIncidentOwner": null
+  }
+}

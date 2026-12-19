@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-03",
+  "display_name": "Photo Mitra (provisional)",
+  "verification_scope": "Exported Android source compiled and APK signature checked. Runtime verification deferred at user request.",
+  "build": ":androidApp:assembleDebug successful",
+  "current_source_tests": "not run at user request",
+  "current_source_lint": "not run",
+  "last_fully_tested_checkpoint": {
+    "results": {
+      "core": {
+        "tests": 77,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "android_unit": {
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "android_emulator": {
+        "tests": 39,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "apk_sha256": "bbd369a7c8d0da99b5d6e880adfcb82f23490cf92ee655d67887775ef8a45d46",
+    "note": "Historical wallet-pairing checkpoint. Its test results apply only to the APK checksum recorded in this historical section."
+  },
+  "apk": {
+    "file": "PhotoMitra-internal.apk",
+    "bytes": 90643148,
+    "sha256": "e09f1d670950766ca2c48f477cc770dbd490f64f6afd0e1fa563a899ef819f9e",
+    "stage": "internal arm64 debug build; compile and APK signature checked"
+  },
+  "wallet_connection": "Direct provider connection requires project configuration and provider selection. No live wallet connection implemented.",
+  "changes": [
+    "Bounded JSON signature response import",
+    "Nonce-bound custom-scheme callback",
+    "User confirmation before signature verification",
+    "Debounced foreground MediaStore observer refreshes People after gallery changes, waiting for Send/Undo to finish",
+    "Pending wallet requests recheck expiry on resume and while visible; clock rollback before issuance is rejected",
+    "Manual verification captures the displayed nonce; export rechecks the current request; callback extras consumed once",
+    "Import/export cancellation and stream closure requested after 30 seconds and on destruction, off the UI thread; provider cooperation required",
+    "Native scan progress and checked, skipped, bounded and uncertain match summaries",
+    "Foreground gallery refresh defers during scans as well as Send and Undo",
+    "Removed an unused inbox resource and rebuilt the Android APK",
+    "Single-photo shares use ACTION_SEND; batches use ACTION_SEND_MULTIPLE with temporary read grants",
+    "Friend-photo grid and selection stay visible while Send or Undo is preparing",
+    "Undo guidance remains visible after returning from the chooser when a share is recorded",
+    "Foreground rescans reuse bounded RAM-only match decisions for exact photo revisions within the same owner, permission, reference and policy scope. Each scan applies the current sharing ledger."
+  ],
+  "physical_device_tested": false,
+  "live_wallet_app_tested": false,
+  "onchain_deployment": false,
+  "build_log": "scan-reuse-2026-12-03.log",
+  "provider_setup": "Reown dashboard reached sign-in; waiting for founder login or intended public Project ID. No SDK installed or licence accepted.",
+  "source_fingerprints": {
+    "androidApp/src/main/java/org/jeelunbound/photofriends/EthereumIdentityActivity.kt": "d7c3c5e5da569ce69bc6f4f4d187d27be369f8130e41f0994c49dc92fd7aef62",
+    "androidApp/src/main/java/org/jeelunbound/photofriends/ethereum/EthereumIdentityStore.kt": "8adfb6e81a75da2100ad7da6228b93575e15f805f63d2d38623dcd54be3a52fd",
+    "androidApp/src/main/res/values/ethereum.xml": "169b8550dac39deb0235b56b6e15e4d790cecd84bb66c131ff0b6a5eddd386e4",
+    "androidApp/src/main/java/org/jeelunbound/photofriends/FriendPhotoScreen.kt": "becc322dbd59c59a32dbe3922406d885cc2366aadb99bafdc1f544da22c0f693",
+    "androidApp/src/main/java/org/jeelunbound/photofriends/PeopleInbox.kt": "81a204c0e8cdce0a3b66026985a7d68b9743e21d86642404d8bfc627feb5a725",
+    "androidApp/src/main/res/values/inbox.xml": "2c19656336e0f4224f8706ec53772027ebd7979caa1232f55fff0407c05e047c",
+    "androidApp/src/main/java/org/jeelunbound/photofriends/sharing/AndroidShareHandoff.kt": "a267c1852013790929da0d7872baeaf262835e46d27c7a202d02b2d5716a4612",
+    "androidApp/src/main/res/values/friend_photos.xml": "85ac765eda3e225bd113f6fe7404a1a719f19aad44da652866eec6df9b4948f5",
+    "androidApp/src/main/java/org/jeelunbound/photofriends/gallery/AndroidGalleryMatcher.kt": "010332e4f16048f5ba68638a5129b4988f056627b4c4a070cb953d2340c124af",
+    "androidApp/src/main/java/org/jeelunbound/photofriends/gallery/MediaStorePhotoGuard.kt": "a6ba42dcd49cc16ff30bd4063a4d849f0b83a8fea1143e97239f0091445105a3"
+  },
+  "local_wallet_helper": {
+    "date": "2026-11-23",
+    "stage": "source only; separate from Android APK",
+    "checks": [
+      "node --check passed",
+      "Python AST syntax parsing passed"
+    ],
+    "not_run": [
+      "server/browser runtime",
+      "wallet signing",
+      "Android round trip",
+      "screenshots",
+      "unit/integration tests"
+    ],
+    "native_connection": "still not implemented; Reown sign-in pending",
+    "source_fingerprints": {
+      "tools/wallet-signer/index.html": "089bfb946fd21d126e8cc8831ffcca5ffaed167346fcd6cb7448265ea929942c",
+      "tools/wallet-signer/style.css": "c635eefb4ce2138967def0e72285dcc5e7ef4dd6221247252e31c5796945d42f",
+      "tools/wallet-signer/wallet-signer.js": "8664f751caf107785809add595097fef9573241a9daadb9396d97a6c8c16d7c0",
+      "scripts/serve_wallet_signer.py": "9f2ab5b2fe855756accdfd03ddda344ba06334b8345a59f9b68cafbac8e7d323"
+    }
+  },
+  "current_source_runtime": "not run at user request",
+  "current_source_screenshots": "not captured",
+  "preview_watcher": "Pause marker retained. The PhotoFriends_UI AVD and Android system image are unavailable on this Mac."
+}

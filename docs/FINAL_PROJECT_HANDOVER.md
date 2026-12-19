@@ -1,0 +1,64 @@
+# Photo Mitra · founder handover
+
+**Local development frozen.** Use the [Finder approval checklist](PHOTO_FINDER.md#drive-decision-and-founder-checklist--19-december-2026) before any Google integration. The Android picker and local ZIP route remain usable. No live Picker SDK bridge or recursive Drive link grant is assumed. The [tracker](FINAL_COMPLETION_TRACKER.md) records final offline checks. Existing exported builds predate this source and must not serve as evidence for it.
+
+18 December 2026 · Jeel Unbound · internal engineering review
+
+## Product and present state
+
+Photo Mitra helps friends find pictures from a shared occasion on their own phones. The Android 10+ app supports local self-enrollment, offline file pairing with comparison codes, progressive matching, independent per-friend queues, uncertain review, full previews, selected-photo handoff and Undo. No automatic sending. Sharing records the local invocation, never delivery. Revocation and Undo cannot recover external copies. **No live connected biometric service or public release.**
+
+Prior local results include 107 JVM tests, 21 Node checks and 47 successful API 36 instrumentation executions. The connected journey and mixed probe each needed an expectation correction before passing. The latest API 36 run used 49 synthetic entries, including one unreadable file. OpenCV ran 48 times cold (11.765 s) and zero on repeat (1.802 s). Large-text dark navigation passed. Linux private containers passed isolated startup, rejection, timeout and shutdown checks. Gradle debug lint passed with zero issues across the app and both test source sets. No additional lint approval needed. See [release review](RELEASE_REVIEW.md).
+
+[Local evidence](FINAL_COMPLETION_TRACKER.md) supersedes earlier build notes. API 29 and 30 passed BC 1.87 checks and in-place encrypted upgrades from 1.79. Level B remains open. Clean local image builds and the installed API 36 integration passed. Spoken TalkBack remains mandatory. Hosted validation, physical security, independent reviews, pilot, approval and publication remain separate.
+
+## 19 December · Photo Finder
+
+Use the Finder action in the regular Android toolbar. [Feature guide and Drive decision](PHOTO_FINDER.md) covers picker permissions, per-search consent, review, save and native share. [API 36 results](FINAL_COMPLETION_TRACKER.md#19-december-2026--photo-finder) include fictional nested folders, archives, multiple picks and switching between two local demo identities. Finder uses the existing model and remains independent of connected reference transfer.
+
+Keep direct Drive disabled until use-case eligibility, data handling, credentials, scopes and a limited live test are explicitly approved. The adapter was tested with mocks. A folder URL supplies neither user authorization nor recursive access. No additional approval is required to continue internal local-file trials on the isolated emulator. The preview package uses a different debug signer, so the internal Finder install has its own application ID. No app data wipe or signing change.
+
+## How the pieces fit
+
+- **Android.** androidApp/src/main contains native Activities, PhotoDesign, gallery, pairing, local account and encrypted stores, photo review and sharing. Debug and authEmulator isolate fictional providers. Release uses an approved HTTPS metadata endpoint only when configured, no remote contacts and a constant-false connected transfer gate. Core contains Kotlin domain logic, ledger, authorization eligibility, matching policy and cryptographic formats. See [build and local setup](../README.md).
+- **Photo path.** YuNet and SFace run locally. Bounded RAM decisions can skip repeat inference after exact-byte and scope checks. A scan can be incomplete. Local reviewed-byte snapshots have restricted read grants, size limits and expiry. The chooser receives staged bytes, never a live MediaStore fallback. See [technical limits](NATIVE_SHARE_REVISION_DESIGN.md).
+- **Account path.** Firebase email, verification, reset, profiles, friend requests, block and deletion have local fixtures. Phone OTP is emulated. Credentials are protected on the signup screen. Offline pairing and online enrollment are separate. local-friend-network implements authenticated Node operations and cleanup. Firebase clients cannot read Firestore directly. Local synthetic relay exercises both directions separately. Production metadata and deletion are disabled by default.
+- **Trust.** Independent peer comparison and exact key pinning precede each authorized direction. The encrypted reference envelope uses deterministic CBOR, COSE ES256 and RFC 9180 Base mode with P-256, HKDF-SHA256 and AES-128-GCM. Separate signing/agreement keys, account and device epoch, version and replay constraints remain essential. The server verifies challenges, possession and attestation evidence with the JVM module in tools/device-attestation. Wrapped software HPKE is still a development path. The hardware gate cannot be satisfied by an emulator KeyInfo report. See [connected architecture and physical procedure](CONNECTED_ARCHITECTURE.md).
+- **Ethereum contribution.** A local, expiring EIP-712 proof binds wallet control to a device and, for the account schema, a random account binding. File import verifies the signature and nonce without a contract or transaction. This demonstrates a narrowly scoped off-chain proof. It establishes no personal identity, friendship, eligibility or biometric authorization. [Wallet workflow](ETHEREUM.md). Reown needs approved project ID, app/redirect metadata and terms review. No provider registration or upstream submission.
+- **Discovery.** Exact username search supports the planned metadata pilot. Remote contacts remain deferred pending independently reviewed private matching, verified opt-in ownership, reassignment, block and deletion semantics, anti-enumeration limits, provider visibility and cost review. Never use ordinary phone hashes as a directory.
+
+## Operations and evidence
+
+Use [release review](RELEASE_REVIEW.md) for findings, dependencies, existing licence text and redistribution checks. [Privacy and evaluation](PRIVACY_EVALUATION.md) covers the inventory, withdrawal and proposed study. [Pilot operations](PRODUCTION_PILOT.md) gives Iowa estimates, role separation, authentication, private refresh, logging and rollback. At 100,000 registered with 10,000 assumed active devices/day the adjusted planning baseline is about $26.60/month using the earlier rates before additional scenarios, shared allowances, abuse, distribution and actual workload adjustments. The private increment has separate assumptions. This is neither a hard limit nor demonstrated capacity.
+
+[Container preparation](../hosting/README.md) now has local Linux evidence. Independent supply-chain review remains open. No hosted IAM, attestation authority, revocation polling or staging project has been validated. Keep the public metadata callable separate. A verified email alone cannot authorize a reference. Retain the seven-day relay ceiling, early ACK deletion, 24-hour maximum offline lease and live preflight. Fail closed during network loss. Physical cleanup and offline expiry differ from immediate online denial.
+
+## Final local evidence
+
+The isolated offline CI workflow passed locally. Remote runner, publication and deployment remain untested. [SBOM and rights review](third-party/README.md#runtime-inventory-and-release-decisions) covers 611 components. Obtain authenticated OpenCV signer evidence and review the ConnId source obligations, model evidence, sample permissions and Google terms with an independent reviewer. Choose project licensing and distribution scope only after these decisions. No additional project dependency download was needed.
+
+## Work that can proceed without phones
+
+1. Review the [private registration and operational checklist](PRODUCTION_PILOT.md#founder-approval-and-configuration-checklist) and nominate incident, retention and security owners. No billing or hosted work has started. Production enrollment, relay and key recovery remain gated. Independent reviewers should inspect membership withdrawal, private invokers, attestation policy and key continuity before any staging rollout.
+2. Review the [upstream draft](BC_OPAQUE_P256_FEATURE_REQUEST_DRAFT.md) and decide whether to submit it. No supported Android P-256 opaque HPKE receiver emerged. Reopen implementation only with a documented supported interface.
+3. [Installed and server consent checks](RELEASE_REVIEW.md#restored-integration-evidence) passed with the new debug client. Older debug clients omit the revision and are refused. Retain the historical export.
+4. Retain Node 22 and the two reviewed overrides. [Durable local tools](FINAL_COMPLETION_TRACKER.md#files-and-restart) are available. Before distribution, independently verify the OpenCV signer and resolve the publisher metadata discrepancy. Review base images and third-party provenance before any hosted rollout.
+5. Decide the final public licence, asset permissions, reporting channel and publication scope after independent review. Existing licence and notice files remain unchanged. Source preflight runs locally and the workflow remains manual. Recheck the final candidate and rebuilt images before release.
+
+## Founder decisions by release gate
+
+1. When suitable phones are available, obtain explicit device-specific approval for two clean dedicated ARM64 test phones and their sender/receiver roles. Combine the [device runbook](CONNECTED_ARCHITECTURE.md#physical-android-validation) with the checklist below. Keep the three ARM DBT archives unused. No new emulator image or personal account is needed.
+
+2. For metadata staging only, authorize Firebase projects, environment separation, region, signed package, verified email, App Check, billing budget, effective IAM, monitoring, retention/deletion policy, support contacts and explicit deployment. Validate denials, private principals, emergency rollback and worker cleanup using the [staging matrix](PILOT_AND_PLAY.md). No production authority by implication.
+3. For connected biometrics, require a supported opaque-key HPKE provider, API compatibility or enforced exclusion, documented hardware eligibility and two individually approved clean devices. Require reviewed roots, authentic status updates, hosted service verification, implemented and reviewed live authorization composition, independent security and privacy/consent review and separately approved recognition study. No flag substitutes for these gates.
+4. Review current licence and third-party rights, moderate contributions and establish a private security channel. Approve pilot participants and scope separately. Require measured pilot success, founder-approved release signing and distribution, tested privacy/deletion links, Play declarations, final founder approval and separate authorization to publish source and app. Follow [distribution worksheet](PILOT_AND_PLAY.md). No user recruitment, terms acceptance, publication or spending occurred.
+
+## Physical TalkBack checklist
+
+- [ ] Confirm approved serials before any install. Use clean test users, fictional accounts, synthetic gallery and local services. On a designated phone confirm official TalkBack and audible speech. Record OS, app and TalkBack versions, language, original settings and each result as pass, fail or blocked. Keep credentials and spoken secrets out of evidence.
+- [ ] Navigate by swiping both ways and double-tapping. Check spoken names, roles, order, states and focus after Back. Verify Welcome, optional gallery permission denial and recovery, authentication errors and protected password entry, then enrollment consent, decline and retry.
+- [ ] In People, hear friend identity, pending counts and authorization state. Open a queue, distinguish Suggested and Uncertain, confirm uncertain starts unchecked, toggle photos and hear the cross-tab total. Open preview and close it. Focus must return to the same accessible tile.
+- [ ] Inspect and remove selections. Open the native chooser with synthetic media, cancel and check local history. Repeat using only an approved local test target. Check handoff wording, Undo and remaining queues. Never infer delivery.
+- [ ] Check privacy settings, consent withdrawal and denial of stale sharing. Verify deletion warning, cancellation and recovery. Confirm deletion only on a disposable local test account after paired checks. Record expected versus heard feedback without sensitive content. Restore settings and remove only fixture data.
+
+On both phones separately record Keystore protection, attestation evidence, safety-number comparison, directional consent, interrupted sync and ACK recovery, replacement, revocation, expiry, live preflight and account switching. A TalkBack pass cannot establish hardware eligibility.

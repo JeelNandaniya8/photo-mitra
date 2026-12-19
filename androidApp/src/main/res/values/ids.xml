@@ -1,0 +1,35 @@
+<resources>
+    <item name="finder_tab" type="id" />
+    <item name="privacy_action" type="id" />
+    <item name="photo_access" type="id" />
+    <item name="sample_action" type="id" />
+    <item name="sample_exit" type="id" />
+    <item name="photos_tab" type="id" />
+    <item name="people_tab" type="id" />
+    <item name="reference_choose" type="id" />
+    <item name="reference_save" type="id" />
+    <item name="reference_delete" type="id" />
+    <item name="reference_open" type="id" />
+    <item name="signup_email" type="id" />
+    <item name="signup_phone" type="id" />
+    <item name="signup_status" type="id" />
+    <item name="signup_name" type="id" />
+    <item name="signup_email_input" type="id" />
+    <item name="signup_password" type="id" />
+    <item name="signup_phone_input" type="id" />
+    <item name="signup_code_input" type="id" />
+    <item name="signup_submit" type="id" />
+    <item name="signup_switch" type="id" />
+    <item name="signup_refresh" type="id" />
+    <item name="signup_resend" type="id" />
+    <item name="signup_done" type="id" />
+    <item name="signup_signout" type="id" />
+    <item name="signup_privacy" type="id" />
+    <item name="signup_open" type="id" />
+    <item name="signup_scroll" type="id" />
+    <item name="network_username" type="id" />
+    <item name="account_pick_avatar" type="id" />
+    <item name="account_remove_avatar" type="id" />
+    <item name="account_face" type="id" />
+    <item name="account_delete" type="id" />
+</resources>

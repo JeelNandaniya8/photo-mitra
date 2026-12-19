@@ -1,0 +1,6 @@
+{
+  "stage": "staging", "staging": null, "production": null,
+  "number": null, "appId": null, "trustVersion": null, "approval": null,
+  "images": { "pm-registration": null, "pm-trust-refresh": null },
+  "refreshUrl": null
+}

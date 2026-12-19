@@ -1,0 +1,50 @@
+<resources>
+    <plurals name="friend_pending_count">
+        <item quantity="one">%d pending photo</item>
+        <item quantity="other">%d pending photos</item>
+    </plurals>
+    <plurals name="friend_send_count">
+        <item quantity="one">Send %d photo</item>
+        <item quantity="other">Send %d photos</item>
+    </plurals>
+    <string name="friend_send_empty">Send photos</string>
+    <string name="friend_select_all">Select suggested photos</string>
+    <string name="friend_select_first">Select first %d</string>
+    <string name="friend_clear_selection">Clear all selections</string>
+    <string name="friend_selection_limit">Each selection is limited to %d.</string>
+    <string name="friend_no_pending">No pending photos</string>
+    <string name="friend_searching">Finding photos on this phone…</string>
+    <string name="friend_retry">Try again</string>
+    <string name="friend_scan_again">Check for new photos</string>
+    <string name="friend_undo_last">Undo last share</string>
+    <string name="friend_open_photo">Preview photo %d</string>
+    <string name="friend_choose_photo">Select photo %d</string>
+    <string name="friend_show_uncertain">Uncertain (%d)</string>
+    <string name="friend_suggested_photos">Suggested</string>
+    <string name="friend_suggested_count">Suggested (%d)</string>
+    <string name="friend_no_suggested_photos">No suggested photos</string>
+    <string name="friend_review_help">These matches are uncertain. Preview each photo and choose the ones you want to send.</string>
+    <string name="friend_share_where">Opens the Android share menu</string>
+    <string name="friend_selection_breakdown">Selected from Suggested (%1$d) and Uncertain (%2$d)</string>
+    <plurals name="friend_inspect_count">
+        <item quantity="one">Review %d selected photo</item>
+        <item quantity="other">Review %d selected photos</item>
+    </plurals>
+    <string name="friend_open_uncertain">Review uncertain photos</string>
+    <string name="friend_empty_queue">When this phone finds more photos with this friend, they appear here.</string>
+    <string name="friend_empty_selection">Nothing selected. Go back to add photos.</string>
+    <string name="friend_nothing_selected">Choose at least one photo to send.</string>
+    <string name="friend_back_to_tab">Back to photo tab</string>
+    <string name="friend_inspect_help">Uncheck a photo to remove it from this send.</string>
+    <item name="friend_photo_grid" type="id"/>
+    <item name="friend_photo_send" type="id"/>
+    <item name="friend_photo_select" type="id"/>
+    <item name="friend_open_uncertain" type="id"/>
+    <item name="friend_photo_undo" type="id"/>
+    <item name="friend_photo_preview" type="id"/>
+    <item name="friend_photo_check" type="id"/>
+    <item name="friend_photo_retry" type="id"/>
+    <item name="friend_photo_review" type="id"/>
+    <item name="friend_photo_suggestions" type="id"/>
+    <item name="friend_inspect_selection" type="id"/>
+</resources>

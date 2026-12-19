@@ -1,0 +1,5 @@
+- User problem and smallest change
+- Reproduction using synthetic fixtures
+- Checks actually run and gaps
+- Permission, consent, accessibility, retention and dependency impact
+- Rollback path

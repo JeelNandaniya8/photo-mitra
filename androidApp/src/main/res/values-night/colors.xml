@@ -1,0 +1,12 @@
+<resources>
+    <color name="canvas">#0E1E27</color>
+    <color name="surface">#182E39</color>
+    <color name="ink">#E3F1F6</color>
+    <color name="secondary">#A9C6D1</color>
+    <color name="accent">#9DD9ED</color>
+    <color name="tint">#214353</color>
+    <color name="outline">#2C4B58</color>
+    <color name="lilac">#294858</color>
+    <color name="sky">#1F3A46</color>
+    <color name="sun">#274757</color>
+</resources>

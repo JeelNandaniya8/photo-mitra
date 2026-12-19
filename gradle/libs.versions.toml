@@ -1,0 +1,13 @@
+[versions]
+bouncycastle = { strictly = "1.87" }
+
+[libraries]
+bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+opencv = "org.opencv:opencv:4.13.0"
+firebase-bom = "com.google.firebase:firebase-bom:35.2.0"
+firebase-auth = { module = "com.google.firebase:firebase-auth" }
+firebase-integrity = { module = "com.google.firebase:firebase-appcheck-playintegrity" }
+junit4 = "junit:junit:4.13.2"
+test-runner = "androidx.test:runner:1.7.0"
+test-ext = "androidx.test.ext:junit:1.3.0"
+test-automator = "androidx.test.uiautomator:uiautomator:2.4.1"

@@ -1,0 +1,9 @@
+{
+  "reviewed": false, "environment": "staging", "project": null, "appId": null,
+  "roots": [{ "der": null, "fingerprint": null }],
+  "policy": {
+    "packageName": "org.jeelunbound.photofriends.staging",
+    "signingDigests": [], "appVersion": null, "osVersion": 120000,
+    "osPatch": null, "vendorPatch": null, "bootPatch": null
+  }
+}

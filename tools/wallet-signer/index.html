@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Photo Mitra · Wallet signature helper</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="wallet-signer.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><p class="eyebrow">Photo Mitra / Local development tool</p><h1>Link your wallet.<br>Keep your photos on your phone.</h1>
+      <p>Open the signing request exported by the Android app. Review its details, sign in your browser wallet, then import the response on your phone.</p></header>
+    <section aria-labelledby="request-title">
+      <h2 id="request-title">1. Open your signing request</h2>
+      <label class="file-label" for="request-file">PhotoMitra-wallet-signing-request.json</label>
+      <input id="request-file" type="file" accept="application/json,.json">
+      <p class="hint">The file is read in this page. This helper has no upload endpoint, remote scripts, analytics or browser storage.</p>
+      <dl id="details" hidden>
+        <dt>Purpose</dt><dd id="purpose"></dd>
+        <dt>Expected wallet</dt><dd id="wallet-address" class="mono"></dd>
+        <dt>Phone’s public device key ID</dt><dd id="device-id" class="mono"></dd>
+        <dt>Signing domain</dt><dd id="signing-domain"></dd>
+        <dt>Valid until</dt><dd id="expiry"></dd>
+      </dl>
+    </section>
+    <section aria-labelledby="wallet-title">
+      <h2 id="wallet-title">2. Choose your browser wallet</h2>
+      <label for="wallet-provider">Available wallet</label>
+      <select id="wallet-provider"><option value="">Choose a wallet</option></select>
+      <p class="hint">Wallet names are supplied by extensions. Select an extension you installed and trust. This helper cannot verify its identity.</p>
+      <button id="connect" disabled>Connect selected wallet</button>
+      <p id="connected" class="mono"></p>
+    </section>
+    <section aria-labelledby="sign-title">
+      <h2 id="sign-title">3. Review and sign</h2>
+      <p>This signature binds the displayed wallet to your phone’s public device key. The wallet receives the request fields, including its nonce and times. Account requests also include a random Photo Mitra account ID. Photos, face references and contacts are absent from the request.</p>
+      <p>It requests no transaction, token permission or gas payment. It does not register anything on a blockchain or prove a person’s identity.</p>
+      <p class="hint">If your wallet requires the active network to match the signing domain, select Sepolia in the wallet. This helper does not switch networks.</p>
+      <label class="consent"><input id="consent" type="checkbox" disabled><span>I checked the wallet address, device key and purpose above. Ask this wallet to sign this request.</span></label>
+      <button id="sign" disabled>Review signature in wallet</button>
+      <button id="download" class="secondary" disabled>Download response for Android</button>
+      <p class="hint">After downloading, use Import wallet response in Photo Mitra, review it and tap Verify. Android verifies the signer. This helper checks the response format only.</p>
+    </section>
+    <p id="status" role="status" aria-live="polite">Open a fresh request to begin. Use a browser with an Ethereum wallet extension.</p>
+    <button id="clear" class="secondary">Clear this page</button>
+    <footer>Internal development helper. Native Connect Wallet and a real wallet round trip remain unverified. Keep the response file private if you do not want others to link your wallet and device ID.</footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<resources>
+    <string name="inbox_loading">Opening your friends…</string>
+    <string name="inbox_finding">Finding friends in your photos…</string>
+    <plurals name="inbox_scan_progress">
+        <item quantity="one">Checked %d photo · looking for more…</item>
+        <item quantity="other">Checked %d photos · looking for more…</item>
+    </plurals>
+    <string name="inbox_scan_limit">Stopped at the %d-photo scan limit. More photos may be available. To review older photos, choose a smaller set in Android photo permissions where available.</string>
+    <string name="inbox_first_friend">Connect with a friend to find their photos on this phone.</string>
+    <string name="inbox_connect">Connect a friend</string>
+    <string name="inbox_empty_title">Your first connection</string>
+    <string name="inbox_options">Options</string>
+    <string name="inbox_access">Choose which photos this phone can check for your friends.</string>
+    <string name="inbox_retry">Try again</string>
+    <string name="inbox_on_this_phone">Paired on this phone</string>
+    <string name="inbox_load_failed">Your saved friends or sharing history could not be opened.</string>
+    <string name="inbox_scan_failed">The scan could not finish. Check photo access and try again.</string>
+    <string name="inbox_shared">Android share menu opened. Delivery status is unknown.</string>
+    <string name="inbox_cancelled_share_help">Share attempts appear in history. Delivery status is unknown. Undo last share restores those photos to Pending.</string>
+    <string name="inbox_sending">Preparing photos for the share menu…</string>
+    <string name="inbox_restoring">Returning photos to the pending list…</string>
+    <string name="inbox_already_shared">These photos are already in sharing history.</string>
+    <string name="inbox_send_failed">The Android share menu did not open. Check the pending list and try again.</string>
+    <string name="inbox_undo_needed">Sharing was interrupted. Use Undo to restore the photos.</string>
+    <string name="inbox_restored">Photos returned to the pending list.</string>
+    <plurals name="inbox_checked">
+        <item quantity="one">Checked %d photo</item>
+        <item quantity="other">Checked %d photos</item>
+    </plurals>
+    <plurals name="inbox_scan_complete">
+        <item quantity="one">Scan complete · %d photo checked</item>
+        <item quantity="other">Scan complete · %d photos checked</item>
+    </plurals>
+    <plurals name="inbox_skipped">
+        <item quantity="one">Skipped %d photo</item>
+        <item quantity="other">Skipped %d photos</item>
+    </plurals>
+    <plurals name="inbox_ready_count">
+        <item quantity="one">%d photo to review</item>
+        <item quantity="other">%d photos to review</item>
+    </plurals>
+    <item name="inbox_connect" type="id" />
+    <item name="inbox_retry" type="id" />
+    <item name="inbox_manage" type="id" />
+    <string name="inbox_manage">Manage friends</string>
+    <string name="inbox_remove_title">Choose a friend to remove</string>
+    <string name="inbox_remove_confirm">Remove %1$s?</string>
+    <string name="inbox_remove_effect">This removes their saved reference from Photo Mitra and stops matching here. Exported pairing files and photos already shared stay where they were saved.</string>
+    <string name="inbox_remove">Remove friend</string>
+    <string name="inbox_wallet">Wallet at pairing · %1$s</string>
+    <string name="friend_preview_unavailable">This friend\'s photo suggestion is no longer available.</string>
+</resources>

@@ -1,0 +1,839 @@
+package org.jeelunbound.photofriends
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.util.LruCache
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
+import org.jeelunbound.photofriends.core.FriendReference
+import org.jeelunbound.photofriends.finder.*
+import org.jeelunbound.photofriends.sharing.AndroidShareHandoff
+import org.jeelunbound.photofriends.vision.OpenCvFaceAnalyzer
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+class PhotoFinderActivity : PhotoScreen() {
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private lateinit var root: FrameLayout
+    private lateinit var body: LinearLayout
+    private var scope: FinderScope? = null
+    private var guestGrant: android.net.Uri? = null
+    private var control = SearchControl()
+    private var source: FinderSource? = null
+    private var album = ""
+    private var available = listOf<Person>()
+    private var chosen = linkedSetOf<Person>()
+    private var search: FinderSearch? = null
+    private val hits = ArrayList<FinderHit>()
+    private val selected = linkedSetOf<FinderHit>()
+    private val visible = ArrayList<FinderHit>()
+    private var filter: String? = null
+    private var uncertainOnly = false
+    private var state = SearchState.PAUSED
+    private var status: SearchUpdate? = null
+    private var meter: ProgressBar?=null
+    private var progress: TextView? = null
+    private var pause: Button? = null
+    private var clearSelection:Button?=null
+    private var select: Button? = null
+    private var save: Button? = null
+    private var share: Button? = null
+    private var grid: GridView? = null
+    private var placeholder: TextView? = null
+    private var previewHit: FinderHit? = null
+    private var viewing = false
+    private var previewTicket = 0
+    private var picking = false
+    private var inFlight = false
+    private val foreground = AtomicBoolean()
+    private val thumbnails = object : LruCache<String,Bitmap>(8*1024*1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
+    private val loading = mutableSetOf<FinderHit>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        root = FrameLayout(this)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            setRecentsScreenshotEnabled(false)
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,::back)
+        }
+        install(root)
+        home()
+    }
+    private fun message(value: String) = Toast.makeText(this,value,Toast.LENGTH_LONG).show()
+    private fun row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+    private fun weight() = LinearLayout.LayoutParams(0,-2,1f)
+    private fun fillSpace() = LinearLayout.LayoutParams(-1,0,1f)
+    private fun action(label: String, click: () -> Unit) = button(label,false,click).apply {
+        setPadding(px(12),px(8),px(12),px(8)); textSize = 15f
+    }
+    private fun screen(scroll: Boolean, back: () -> Unit) {
+        root.removeAllViews()
+        val frame = column(this)
+        if(source!=null) frame.addView(screenBar(getString(R.string.finder_title),"Back",back))
+        else frame.addView(wordmark(),block(this).apply { marginStart=px(22);topMargin=px(12) })
+        body = if (scroll) formColumn() else column(this)
+        if (scroll) frame.addView(ScrollView(this).apply { addView(body) },fillSpace())
+        else frame.addView(body,fillSpace())
+        if(source==null) frame.addView(albumDock(Mark.FINDER,
+            if(intent.getBooleanExtra("fromPeople",false)) Mark.PEOPLE else Mark.PHOTOS) { mark ->
+            setResult(RESULT_OK,Intent().putExtra("people",mark==Mark.PEOPLE))
+            finish()
+        })
+        root.addView(frame)
+        body.appear()
+    }
+    private fun note(value: String) { body.addView(text(value,16f,color=R.color.secondary),block(this,12)) }
+    private fun home() {
+        clear()
+        screen(true,::finish)
+        body.addView(prints(folder=true,compact=resources.configuration.screenHeightDp<640))
+        body.addView(pageTitle(getString(R.string.finder_title),34f).apply { gravity=Gravity.CENTER },block(this,12))
+        body.addView(text(getString(R.string.finder_intro),16f,color=R.color.secondary)
+            .apply { gravity=Gravity.CENTER },block(this,7))
+        val sources=listOf(
+            Triple("Choose a folder","Includes subfolders",Mark.FOLDER),
+            Triple("Select photos","Choose individual images",Mark.PHOTOS),
+            Triple("Open ZIP archive","Search without unpacking",Mark.ZIP),
+            Triple("Google Drive","File picker or ZIP only",Mark.CLOUD)
+        )
+        sources.forEachIndexed { i,(title,hint,mark) ->
+            val item=row().apply {
+                minimumHeight=px(74)
+                setPadding(px(4),px(7),px(4),px(7))
+                background=pressable()
+                val symbol=PhotoMark(context,mark).apply {
+                    background=fill(listOf(R.color.sun,R.color.sky,R.color.tint,R.color.lilac)[i],16)
+                }
+                addView(symbol,LinearLayout.LayoutParams(px(48),px(48)))
+                addView(column(context).apply {
+                    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    addView(text(title,18f,true))
+                    addView(text(hint,14f,color=R.color.secondary),block(context,3))
+                },weight().apply { marginStart=px(16) })
+                addView(PhotoMark(context,Mark.NEXT,R.color.secondary),LinearLayout.LayoutParams(px(24),px(24)))
+                contentDescription="$title, $hint"
+                isFocusable=true
+                setOnClickListener { if(i==3) drive() else pick(i+1) }
+            }
+            body.addView(item,block(this,if(i==0) 16 else 0))
+        }
+    }
+    private fun drive() {
+        if (!DriveAccess.folderEnabled) {
+            AlertDialog.Builder(this).setTitle(R.string.finder_from_drive)
+                .setMessage(R.string.finder_drive)
+                .setPositiveButton(R.string.finder_choose_files) { _,_ -> pick(2) }
+                .setNeutralButton(R.string.finder_choose_zip) { _,_ -> pick(3) }
+                .setNegativeButton(android.R.string.cancel,null).show()
+            return
+        }
+        val link = EditText(this).apply {
+            hint = "https://drive.google.com/drive/folders/…"
+            isSingleLine = true
+            isSaveEnabled = false
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val wifi = CheckBox(this).apply { setText(R.string.finder_wifi); isChecked = true; minHeight = px(48) }
+        val area = formColumn().apply { addView(link); addView(wifi) }
+        AlertDialog.Builder(this).setTitle("Google Drive").setMessage(getString(R.string.finder_drive_visible))
+            .setView(area).setNegativeButton("Close",null).setNeutralButton("Choose files") { _,_ -> pick(2) }
+            .setPositiveButton("Check link") { _,_ ->
+                val parsed = runCatching { DriveFolder.parse(link.text.toString().trim()) }.getOrNull()
+                link.text.clear()
+                if (parsed == null) message("Use a drive.google.com folder link.")
+                else {
+                    val transport = DriveAccess.transport(this,parsed,wifi.isChecked,control)
+                    if (transport == null) message("Valid link format. Direct Drive access is unavailable.")
+                    else openAlbum(DrivePhotos(parsed,transport,control),"Drive folder")
+                }
+            }.show()
+    }
+    private fun pick(code: Int) {
+        val intent = Intent(if (code==1) Intent.ACTION_OPEN_DOCUMENT_TREE else Intent.ACTION_OPEN_DOCUMENT)
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (code != 1) {
+            intent.addCategory(Intent.CATEGORY_OPENABLE)
+            intent.type = if (code==3) "application/zip" else "image/*"
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,code==2)
+        }
+        picking = true
+        try { startActivityForResult(intent,code) }
+        catch (_: Exception) { picking = false; message("File picker unavailable.") }
+    }
+    override fun onActivityResult(requestCode: Int,resultCode: Int,data: Intent?) {
+        super.onActivityResult(requestCode,resultCode,data)
+        picking = false
+        if (requestCode == 6 && source != null) { loadPeople(); return }
+        if (resultCode != RESULT_OK || data == null) return
+        val docs = Documents(applicationContext,control)
+        try {
+            val clip = data.clipData
+            val uris = if (clip == null) listOf(requireNotNull(data.data)) else {
+                require(clip.itemCount in 1..10000)
+                List(clip.itemCount) { requireNotNull(clip.getItemAt(it).uri) }
+            }
+            require(uris.all { it.scheme == "content" })
+            when (requestCode) {
+                1 -> openAlbum(docs.folder(uris.single()),"Folder and subfolders")
+                2 -> openAlbum(docs.photos(uris),"${uris.distinct().size} chosen photos")
+                3 -> openAlbum(ZipPhotos({docs.open(uris.single())},docs.control,uris.single()) { docs.requireGrant(uris.single()) },"ZIP archive")
+                5 -> guest(docs.file(uris.single()))
+            }
+        } catch (_: Exception) { message("Choose a readable folder or file.") }
+    }
+    private fun openAlbum(input: FinderSource, title: String) {
+        source = input
+        album = title
+        loadPeople()
+    }
+    private fun loadPeople() {
+        available.forEach { it.face.embedding.clearTransient() }
+        available = emptyList()
+        guestGrant = null
+        scope?.close()
+        val access = FinderScope(this)
+        scope = access
+        chosen.clear()
+        screen(true,::home)
+        note("Checking available references…")
+        val token = control
+        worker.execute {
+            val people = runCatching { access.people() }.getOrNull()
+            runOnUiThread {
+                if (token.cancelled || scope !== access) return@runOnUiThread
+                if (people == null) { home(); message("Unlock your verified account or check your saved reference."); return@runOnUiThread }
+                available = people
+                choosePeople()
+            }
+        }
+    }
+    private fun choosePeople() {
+        screen(true,::home)
+        body.addView(emblem(Mark.PEOPLE))
+        body.addView(albumHeading(album))
+        body.addView(pageTitle("Who’s in the photos?",28f),block(this,14))
+        if (scope?.uid == null && available.any { it.face.friendId !in setOf("self","guest") })
+            note("Only choose paired friends who agreed to this album search.")
+        val consent = CheckBox(this).apply { setText(R.string.finder_consent); minHeight = px(56); isSaveEnabled=false }
+        val start = button("Start search") { if (consent.isChecked) begin() }
+        fun sync() { start.isEnabled = chosen.isNotEmpty() && consent.isChecked }
+        if (available.none { it.face.friendId=="self" }) {
+            body.addView(action("Set up my face reference") {
+                val enrollment = Intent(this,LocalFaceReferenceActivity::class.java)
+                scope?.uid?.let { enrollment.putExtra(LocalFaceReferenceActivity.EXTRA_ACCOUNT,it) }
+                picking = true
+                startActivityForResult(enrollment,6)
+            }.apply { background=pressable(R.color.surface,18) },block(this,14))
+        }
+        available.forEach { person ->
+            val check = CheckBox(this).apply {
+                text = person.label
+                background=pressable(if(person in chosen) R.color.tint else R.color.surface,18)
+                setPaddingRelative(px(12),px(14),px(12),px(14))
+                minHeight = px(56)
+                textSize = 18f
+                isChecked = person in chosen
+                isSaveEnabled = false
+                setOnCheckedChangeListener { _,yes ->
+                    background=pressable(if(yes) R.color.tint else R.color.surface,18)
+                    if (yes) chosen.add(person) else chosen.remove(person)
+                    consent.isChecked = false
+                    sync()
+                }
+            }
+            body.addView(check,block(this,4))
+        }
+        val temporary = available.firstOrNull { it.face.friendId == "guest" }
+        body.addView(action(if (temporary == null) "Add a guest for this search" else "Remove guest reference") {
+            if (temporary != null) {
+                temporary.face.embedding.clearTransient()
+                guestGrant = null
+                chosen.remove(temporary)
+                available = available - temporary
+                choosePeople()
+            } else AlertDialog.Builder(this).setTitle(R.string.finder_temp).setMessage(R.string.finder_temp_notice)
+                .setPositiveButton("I agree · choose my portrait") { _,_ -> pick(5) }
+                .setNegativeButton("Cancel",null).show()
+        }.apply { background=pressable(R.color.surface,18) },block(this,8))
+        body.addView(rule(),block(this,18).apply { height=px(1) })
+        body.addView(consent,block(this,12))
+        consent.setOnCheckedChangeListener { _,_ -> sync() }
+        sync()
+        body.addView(start,block(this,14))
+        note(getString(R.string.finder_info))
+    }
+    private fun guest(file: FinderFile) {
+        if (scope==null) return
+        screen(true,::home)
+        note("Checking portrait…")
+        val token = control
+        worker.execute {
+            val face = runCatching {
+                val bytes = file.read()
+                try {
+                    val image = decodePhoto(bytes).bitmap
+                    try { OpenCvFaceAnalyzer.get(applicationContext).analyzeSingleFace(image)?.embedding }
+                    finally { image.recycle() }
+                } finally { bytes.fill(0) }
+            }.getOrNull()
+            runOnUiThread {
+                if (token.cancelled || !foreground.get()) { face?.clearTransient(); return@runOnUiThread }
+                if (face == null) message("Choose a clear portrait of one consenting person.")
+                else {
+                    val person = Person("Guest · this search only",FriendReference("guest",face),"temporary")
+                    guestGrant = file.permission as? android.net.Uri
+                    available = available + person
+                    chosen.add(person)
+                }
+                choosePeople()
+            }
+        }
+    }
+
+    private var pumping = false
+    private var uncertainCount = 0
+    private var overlay: View? = null
+    private fun begin() {
+        val access = scope ?: return
+        val input = source ?: return
+        if (!access.active()) return lost()
+        if (chosen.isEmpty() || chosen.size > 128) return message("Select up to 128 people.")
+        val token = control
+        val portrait = guestGrant.takeIf { chosen.any { it.face.friendId=="guest" } }
+        val documents = Documents(applicationContext,token)
+        search = FinderSearch(input,token,chosen.map { it.face },{
+            if (portrait != null) documents.requireGrant(portrait)
+            access.active()
+        },
+            { underPressure(applicationContext) },
+            { OpenCvFaceAnalyzer.get(applicationContext).analyze(it).map { face -> face.embedding } },
+            { key,image ->
+                val scale = 300.0 / maxOf(image.width,image.height)
+                val small = Bitmap.createScaledBitmap(image,maxOf(1,(scale*image.width).toInt()),maxOf(1,(scale*image.height).toInt()),true)
+                if (!token.cancelled) {
+                    thumbnails.put(key, if (small===image) image.copy(Bitmap.Config.ARGB_8888,false) else small)
+                    if (token.cancelled) thumbnails.remove(key)
+                }
+            })
+        state = SearchState.RUNNING
+        results()
+        pump()
+    }
+    private fun pump() {
+        val task = search ?: return
+        if (pumping || state != SearchState.RUNNING || !foreground.get()) return
+        pumping = true
+        worker.execute {
+            val update = runCatching { task.step() }.getOrNull()
+            runOnUiThread {
+                if (task !== search) return@runOnUiThread
+                pumping = false
+                if (update == null || scope?.active()!=true) return@runOnUiThread lost()
+                status = update
+                if (update.state != SearchState.RUNNING || !task.paused) state = update.state
+                if (update.hits.isNotEmpty()) {
+                    hits.addAll(update.hits)
+                    uncertainCount += update.hits.count { it.uncertain }
+                    visible.addAll(update.hits.filter(::included))
+                    adapter.notifyDataSetChanged()
+                }
+                refresh()
+                pump()
+            }
+        }
+    }
+    private fun stopReading() {
+        search?.paused = true
+        if (state == SearchState.RUNNING) state = SearchState.PAUSED
+        refresh()
+    }
+    private fun included(hit: FinderHit) = when {
+        uncertainOnly -> hit.uncertain
+        filter != null -> filter in hit.people
+        else -> true
+    }
+    private fun rail(items: LinearLayout) = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+        addView(items)
+        setPadding(px(10),0,px(10),0)
+    }
+    private fun results() {
+        screen(false,::home)
+        val header = column(this)
+        meter = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
+            importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        header.addView(meter,block(this).apply { height=px(4) })
+        progress = text("",16f,true).apply { setPadding(px(18),px(4),px(18),px(6)) }
+        header.addView(progress)
+        val controls = row()
+        pause = action("Pause") {
+            if (state == SearchState.RUNNING) stopReading()
+            else if (!inFlight && !pumping) {
+                search?.paused = false
+                state = SearchState.RUNNING
+                refresh()
+                pump()
+            }
+        }
+        controls.addView(pause)
+        controls.addView(action("Cancel") { home() })
+        select = action("Select confirmed") {
+            selected.addAll(visible.filterNot { it.uncertain })
+            adapter.notifyDataSetChanged()
+            refresh()
+        }
+        controls.addView(select)
+        clearSelection=action("Clear selection") { selected.clear(); adapter.notifyDataSetChanged(); refresh() }
+        controls.addView(clearSelection)
+        header.addView(rail(controls))
+        val filters = row()
+        fun tab(name: String, id: String? = null, uncertain: Boolean = false) {
+            val index = filters.childCount
+            val option = action(name) {
+                filter = id
+                uncertainOnly = uncertain
+                visible.clear()
+                visible.addAll(hits.filter(::included))
+                for (i in 0 until filters.childCount) {
+                    val child = filters.getChildAt(i) as Button
+                    highlight(child,i == index)
+                }
+                grid?.setSelection(0)
+                adapter.notifyDataSetChanged()
+                refresh()
+            }
+            highlight(option,filter == id && uncertainOnly == uncertain)
+            filters.addView(option)
+        }
+        tab("All")
+        tab("Uncertain",uncertain=true)
+        chosen.forEach { tab(it.label,it.face.friendId) }
+        header.addView(rail(filters))
+        body.addView(object : ScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int,heightMeasureSpec: Int) {
+                val limit = (MeasureSpec.getSize(heightMeasureSpec) * 0.54).toInt()
+                super.onMeasure(widthMeasureSpec,MeasureSpec.makeMeasureSpec(limit,MeasureSpec.AT_MOST))
+            }
+        }.apply { addView(header) })
+        val frame = FrameLayout(this)
+        grid = GridView(this).apply {
+            numColumns = GridView.AUTO_FIT
+            columnWidth = px(154)
+            verticalSpacing = px(6)
+            horizontalSpacing = px(6)
+            stretchMode = GridView.STRETCH_COLUMN_WIDTH
+            setPadding(px(12),px(8),px(12),px(8))
+            adapter = this@PhotoFinderActivity.adapter
+        }
+        frame.addView(grid)
+        placeholder = text("",16f,color=R.color.secondary).apply { gravity = Gravity.CENTER; setPadding(px(18),0,px(18),0) }
+        frame.addView(placeholder)
+        body.addView(frame,fillSpace())
+        val dock = row()
+        save = action("Save") { confirm(false) }
+        share = button("Share") { confirm(true) }
+        dock.addView(save,weight())
+        dock.addView(share,weight())
+        dock.background=fill(R.color.surface,20)
+        dock.setPadding(px(12),px(6),px(12),px(6))
+        body.addView(dock)
+        refresh()
+    }
+    private fun highlight(tab: Button, active: Boolean) {
+        tab.isSelected = active
+        tab.setTextColor(getColor(if (active) R.color.accent else R.color.secondary))
+        tab.background=pressable(if(active) R.color.tint else null,18)
+        tab.invalidate()
+    }
+    private fun refresh() {
+        if (search == null) return
+        val done = state == SearchState.COMPLETE || state == SearchState.PARTIAL
+        val label = when (state) {
+            SearchState.RUNNING -> "Searching"
+            SearchState.PAUSED -> "Paused"
+            SearchState.CONTINUE -> "More to search"
+            SearchState.COOL -> "Paused for heat or memory"
+            SearchState.NETWORK -> "Waiting for connection"
+            SearchState.COMPLETE -> if (source?.remote == true) "Visible files checked" else "Complete"
+            SearchState.PARTIAL -> "Incomplete · skipped files or limit"
+        }
+        val u = status
+        val count = (u?.scanned ?: 0).toString() + (source?.total?.let { " of $it" } ?: "")
+        val details = buildString {
+            if (inFlight) append("Preparing originals…") else append("$label · $count checked")
+            append("\n${hits.size-uncertainCount} matches · $uncertainCount uncertain")
+            if (u!=null && u.skipped>0) append(" · ${u.skipped} skipped")
+            if (u!=null && u.duplicates>0) append(" · ${u.duplicates} duplicates")
+            if (source?.remote == true) {
+                val estimate = source?.knownBytes ?: 0L
+                append("\n${(u?.bytes ?: 0L)/1024} KB scanned · about ${estimate/1024} KB listed so far")
+            }
+        }
+        meter?.apply {
+            val total=source?.total
+            visibility=if(state==SearchState.RUNNING) View.VISIBLE else View.GONE
+            isIndeterminate=total==null || total<=0
+            if(total!=null && total>0){ max=total;progress=u?.scanned ?: 0 }
+        }
+        progress?.text = details
+        pause?.apply {
+            visibility = if (done) View.GONE else View.VISIBLE
+            text = when(state) { SearchState.RUNNING -> "Pause"; SearchState.CONTINUE -> "Continue"; else -> "Resume" }
+            isEnabled = !inFlight && (state == SearchState.RUNNING || !pumping)
+        }
+        clearSelection?.visibility=if(selected.isEmpty()) View.GONE else View.VISIBLE
+        select?.visibility=if(uncertainOnly) View.GONE else View.VISIBLE
+        select?.isEnabled = !uncertainOnly && visible.isNotEmpty() && !inFlight
+        placeholder?.apply {
+            visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
+            text = if (!done) "Suggestions will appear here." else "No suggestions in this view."
+        }
+        listOf(save,share).forEach { it?.isEnabled = selected.isNotEmpty() && !inFlight }
+        save?.text = getString(R.string.finder_save,selected.size)
+        share?.text = getString(R.string.finder_share,selected.size)
+        share?.let {
+            it.background = pressable(if (it.isEnabled) R.color.accent else R.color.tint,19)
+        }
+    }
+
+    private fun describe(hit: FinderHit) =
+        (if (hit.uncertain) "Uncertain · " else "") + chosen.filter { it.face.friendId in hit.people }.joinToString { it.label }
+
+    private inner class Cell : FrameLayout(this@PhotoFinderActivity) {
+        var shown: FinderHit?=null
+        val photo = ImageView(context).apply {
+            scaleType=ImageView.ScaleType.CENTER_CROP
+            background=fill(R.color.outline,12)
+            clipToOutline=true
+            isFocusable=true
+        }
+        val check = context.photoCheck()
+        val unsure = text("Uncertain",13f,true).apply {
+            setTextColor(android.graphics.Color.WHITE)
+            setBackgroundColor(0xc0000000.toInt())
+            gravity = Gravity.CENTER
+        }
+        init {
+            addView(photo)
+            addView(unsure,LayoutParams(-1,-2,Gravity.BOTTOM))
+            addView(check,LayoutParams(px(48),px(48),Gravity.TOP or Gravity.END))
+        }
+        override fun onMeasure(w: Int,h: Int) = super.onMeasure(w,
+            MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w)*3/4,MeasureSpec.EXACTLY))
+    }
+    private val adapter = object : BaseAdapter() {
+        override fun getCount() = visible.size
+        override fun getItem(position: Int) = visible[position]
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val hit = getItem(position)
+            val cell = convertView as? Cell ?: Cell()
+            val title = "Photo ${position+1}, ${describe(hit)}"
+            cell.photo.contentDescription = "Preview $title"
+            cell.photo.setOnClickListener { if (!inFlight) openPhoto(hit) }
+            val image = thumbnails.get(hit.revision.revision)
+            cell.photo.scaleType=if(image!=null && image.width>1.55f*image.height) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+            cell.photo.setImageBitmap(image)
+            if(image!=null && cell.shown!=hit) {
+                cell.shown=hit
+                cell.photo.appear(8,190)
+            }
+            if (image==null && foreground.get() && loading.size<16 && loading.add(hit)) loadImage(hit,false)
+            cell.unsure.visibility = if (hit.uncertain) View.VISIBLE else View.GONE
+            cell.check.contentDescription = "Select $title"
+            cell.check.isChecked = hit in selected
+            cell.photo.scaleX=if(cell.check.isChecked) .94f else 1f
+            cell.photo.scaleY=cell.photo.scaleX
+            cell.check.setOnClickListener {
+                if (!inFlight) {
+                    if (cell.check.isChecked) selected.add(hit) else selected.remove(hit)
+                    cell.check.confirmTap()
+                    val size=if(cell.check.isChecked) .94f else 1f
+                    cell.photo.animate().scaleX(size).scaleY(size).setDuration(150).start()
+                    refresh()
+                } else cell.check.isChecked = hit in selected
+            }
+            return cell
+        }
+    }
+    private fun loadImage(hit: FinderHit, full: Boolean) {
+        val ticket = previewTicket
+        val token = control
+        val auth = scope ?: return
+        worker.execute {
+            val bitmap = runCatching {
+                hit.reviewed({ token.check(); if (!auth.active()) throw AccessLost() }) {
+                    decodePhoto(it,if (full) 2048 else 300).bitmap
+                }
+            }.getOrNull()
+            runOnUiThread {
+                if (!full) loading.remove(hit)
+                if (token.cancelled || (full && ticket!=previewTicket)) { bitmap?.recycle(); return@runOnUiThread }
+                if (bitmap == null || !auth.active()) return@runOnUiThread lost()
+                if (full) {
+                    (overlay as? ViewGroup)?.findViewWithTag<ImageView>("original")?.setImageBitmap(bitmap)
+                } else {
+                    thumbnails.put(hit.revision.revision,bitmap)
+                    adapter.notifyDataSetChanged()
+                }
+            }
+        }
+    }
+    private fun openPhoto(hit: FinderHit) {
+        if (viewing) return
+        if (scope?.active()!=true) return lost()
+        stopReading()
+        viewing = true
+        previewHit = hit
+        val layer = column(this)
+        layer.setBackgroundColor(getColor(R.color.viewer_canvas))
+        layer.addView(LinearLayout(this).apply {
+            gravity=Gravity.CENTER_VERTICAL
+            addView(icon(Mark.CLOSE,"Back",R.color.viewer_ink,::closePhoto))
+            addView(text("Preview",16f,true,R.color.viewer_ink))
+        })
+        val original=ImageView(this).apply {
+            tag = "original"
+            contentDescription = describe(hit)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        val host=FrameLayout(this).apply { addView(original) }
+        layer.addView(host,fillSpace())
+        PhotoGestures(original,original,::closePhoto) {
+            val show=layer.getChildAt(0).visibility!=View.VISIBLE
+            for(i in 0 until layer.childCount) if(layer.getChildAt(i)!=host)
+                layer.getChildAt(i).visibility=if(show) View.VISIBLE else View.GONE
+        }.bind(host)
+        layer.addView(text(describe(hit),16f,true).apply {
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(0,px(8),0,px(8))
+        })
+        layer.addView(button(if (hit in selected) "Remove from selection" else "Select photo") {
+            if (!selected.remove(hit)) selected.add(hit)
+            closePhoto()
+        },block(this,6).apply {setMargins(px(14),px(6),px(14),px(10))})
+        overlay = layer
+        root.getChildAt(0).visibility = View.INVISIBLE
+        root.addView(layer)
+        layer.appear()
+        loadImage(hit,true)
+    }
+    private fun closePhoto() {
+        previewTicket++
+        viewing = false
+        root.removeView(overlay)
+        overlay = null
+        previewHit = null
+        root.getChildAt(0).visibility = View.VISIBLE
+        adapter.notifyDataSetChanged()
+        refresh()
+    }
+    private fun confirm(sharing: Boolean) {
+        if (inFlight || selected.isEmpty()) return
+        stopReading()
+        val items = selected.toList()
+        val bytes = items.sumOf { it.bytes.toLong() }
+        if (sharing && (items.size>100 || bytes>64L*1024*1024))
+            return message("Share up to 100 photos and 64 MB at a time.")
+        if (!sharing && !FinderExport.canSave(bytes))
+            return message("Free up space or save fewer photos.")
+        val label = if (sharing) "Share" else "Save"
+        val size = android.text.format.Formatter.formatFileSize(this,bytes)
+        val extra = if (source?.remote == true) " May download up to $size again, plus retries and metadata." else ""
+        val token = control
+        val noun = if (items.size == 1) "original" else "originals"
+        AlertDialog.Builder(this).setTitle("$label ${items.size} $noun ($size)?")
+            .setMessage("${items.count { it.uncertain }} uncertain. Originals can include location data. Saved or shared copies can’t be recalled.$extra")
+            .setNegativeButton("Cancel",null).setPositiveButton(label) { _,_ ->
+                if (!token.cancelled && foreground.get()) export(items,sharing)
+            }.show()
+    }
+    private fun export(items: List<FinderHit>, sharing: Boolean) {
+        val auth = scope ?: return
+        val people = chosen.toList()
+        val token = control
+        val session = visit
+        val portrait = guestGrant.takeIf { people.any { it.face.friendId=="guest" } }
+        inFlight = true
+        refresh()
+        worker.execute {
+            var saved = 0
+            fun guard() {
+                token.check()
+                if (!foreground.get() || session != visit) throw AccessLost()
+                if (portrait != null) Documents(applicationContext,token).requireGrant(portrait)
+                auth.validate(people)
+            }
+            val result = runCatching {
+                guard()
+                if (sharing) FinderExport.stage(applicationContext,items,auth.uid,portrait,::guard)
+                else {
+                    items.forEach { FinderExport.save(applicationContext,it,::guard); saved++ }
+                    null
+                }
+            }
+            runOnUiThread {
+                val batch = result.getOrNull()
+                if (token.cancelled || !foreground.get() || session != visit || !auth.active()) {
+                    batch?.discard()
+                    if (!token.cancelled) lost()
+                    if (saved > 0) message("$saved originals were already saved.")
+                    return@runOnUiThread
+                }
+                inFlight = false
+                if (result.isFailure) {
+                    home()
+                    message("$saved saved. Check access, original photos and free space. Choose the album again.")
+                } else if (batch != null) {
+                    try {
+                        AndroidShareHandoff(this,batch::uri).launch(items.map { it.revision })
+                        message("Share menu opened. Delivery isn’t confirmed.")
+                    } catch (_: Exception) { batch.discard(); message("Couldn’t open sharing. Try again.") }
+                } else message("Saved $saved to Pictures / Photo Mitra.")
+                refresh()
+            }
+        }
+    }
+
+    @Volatile private var visit = 0L
+    private fun lost() { home(); message(getString(R.string.finder_lost)) }
+    private var checking = false
+    private var nextCheck = 0
+    private val watch = object : Runnable {
+        override fun run() {
+            if (!foreground.get()) return
+            if (!picking && (scope?.active()==false || control.cancelled ||
+                    (source as? DrivePhotos)?.permit?.valid()==false)) lost()
+            else if (!picking && guestGrant?.let { uri ->
+                    runCatching { Documents(applicationContext,control).requireGrant(uri) }.isFailure
+                } == true) lost()
+            else if (search!=null && source?.remote == false && !checking && hits.isNotEmpty()) {
+                checking = true
+                val token = control
+                val sample = hits[nextCheck++ % hits.size]
+                val selectedPreview = previewHit
+                worker.execute {
+                    val valid = runCatching {
+                        sample.file.validate()
+                        selectedPreview?.file?.validate()
+                    }.isSuccess
+                    runOnUiThread {
+                        checking = false
+                        if (!valid && !token.cancelled) lost()
+                    }
+                }
+            }
+            main.postDelayed(this,750)
+        }
+    }
+    override fun onStart() {
+        super.onStart()
+        foreground.set(true)
+        main.post(watch)
+        val session = scope
+        if (session!=null && !picking && search!=null) {
+            val entry = visit
+            val token = control
+            val people = chosen.toList()
+            val checks = hits.toList()
+            worker.execute {
+                val ok = runCatching {
+                    session.validate(people)
+                    checks.distinctBy { it.file.permission }.forEach { token.check(); it.file.validate() }
+                }.isSuccess
+                runOnUiThread {
+                    if (session === scope && foreground.get() && entry == visit) {
+                        if (!ok || token.cancelled) lost()
+                        root.visibility = View.VISIBLE
+                        adapter.notifyDataSetChanged()
+                    }
+                }
+            }
+        } else root.visibility = View.VISIBLE
+    }
+    override fun onStop() {
+        foreground.set(false)
+        visit++
+        main.removeCallbacks(watch)
+        if (viewing) closePhoto()
+        (source as? DrivePhotos)?.clearBytes()
+        if (search!=null) stopReading()
+        if (!picking && (available.any { it.face.friendId=="guest" } || inFlight)) home()
+        root.visibility = View.INVISIBLE
+        super.onStop()
+    }
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= 10) { thumbnails.evictAll(); stopReading() }
+    }
+    // Android 13+ uses the predictive callback registered during onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    @Deprecated("Android 10–12 compatibility")
+    override fun onBackPressed() = back()
+    private fun back() {
+        when {
+            viewing -> closePhoto()
+            source!=null -> home()
+            else -> finish()
+        }
+    }
+    private fun clear() {
+        val old = search
+        val input = source
+        val refs = available
+        if (input!=null) control.cancel()
+        control = SearchControl()
+        guestGrant = null
+        scope?.close()
+        scope = null
+        if (input!=null) worker.execute {
+            runCatching { if (old == null) input.close() else old.close() }
+            refs.forEach { it.face.embedding.clearTransient() }
+        }
+        search = null
+        source = null
+        available = emptyList()
+        chosen.clear()
+        hits.clear()
+        selected.clear()
+        visible.clear()
+        filter = null
+        uncertainOnly = false
+        uncertainCount = 0
+        previewTicket++
+        viewing = false
+        overlay = null
+        previewHit = null
+        loading.clear()
+        thumbnails.evictAll()
+        status = null
+        pumping = false
+        inFlight = false
+        grid?.adapter = null
+        grid = null
+        meter = null
+        placeholder = null
+        progress = null
+        save = null
+        share = null
+        clearSelection=null
+        select = null
+        pause = null
+        root.visibility = View.VISIBLE
+    }
+    override fun onDestroy() {
+        clear()
+        worker.shutdown()
+        super.onDestroy()
+    }
+}

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust group="^(?!org[.](bouncycastle|opencv)$).+" regex="true" reason="Other groups remain outside this scoped checksum policy"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="org.opencv" name="opencv" version="4.13.0">
+         <artifact name="opencv-4.13.0.aar">
+            <sha256 value="a8c9b0929d8d6367bb476320a1f36587db2b57ea18d8f7521ce509514903ca04" origin="Maven Central artifact SHA-256"/>
+         </artifact>
+         <artifact name="opencv-4.13.0.module">
+            <sha256 value="c1ca51742a70f93a9442e3329edadf6f813909f306fd94698d60f53d88ada66e" origin="Maven Central artifact SHA-256"/>
+         </artifact>
+         <artifact name="opencv-4.13.0.pom">
+            <sha256 value="318af5cac368de2ad2e6e7b8948f6fd7d77f086583f94841eaf423f2a99f2a2f" origin="Maven Central artifact SHA-256"/>
+         </artifact>
+      </component>
+      <component group="org.bouncycastle" name="bcprov-jdk18on" version="1.87">
+         <artifact name="bcprov-jdk18on-1.87.jar">
+            <sha256 value="12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa" origin="Bouncy Castle checksum list and signed Maven Central release"/>
+         </artifact>
+         <artifact name="bcprov-jdk18on-1.87.pom">
+            <sha256 value="5f47acac9808ce09227323c51fb0d2301b1a985bfb8fb8eefdfd3c0dd9825a0c" origin="Signed Maven Central release"/>
+         </artifact>
+      </component>
+      <component group="org.bouncycastle" name="bcpkix-jdk18on" version="1.79">
+         <artifact name="bcpkix-jdk18on-1.79.jar">
+            <sha256 value="3639a24ddf9ba4b7eba0659b44770e91eba816421888e571f285aadefe532cd6" origin="Signed Maven Central release (Android build tooling)"/>
+         </artifact>
+         <artifact name="bcpkix-jdk18on-1.79.pom">
+            <sha256 value="35e49f4134de2ac326c3a50a25762cbb4db56f3802fa3f730cc85b653ad0987b" origin="Signed Maven Central release (Android build tooling)"/>
+         </artifact>
+      </component>
+      <component group="org.bouncycastle" name="bcprov-jdk18on" version="1.79">
+         <artifact name="bcprov-jdk18on-1.79.jar">
+            <sha256 value="0d81ecc3124536b539bce9aa3fe9621b7f84c9cee371b635a5b31c78b79ab1da" origin="Signed Maven Central release (Android build tooling)"/>
+         </artifact>
+         <artifact name="bcprov-jdk18on-1.79.pom">
+            <sha256 value="d8f1a06b149d746e9d98de54e2f7aa9b2eb613fb35ca67d8ae396ceaac661ee4" origin="Signed Maven Central release (Android build tooling)"/>
+         </artifact>
+      </component>
+      <component group="org.bouncycastle" name="bcutil-jdk18on" version="1.79">
+         <artifact name="bcutil-jdk18on-1.79.jar">
+            <sha256 value="c70b88ada58938cbc2f005d40329054078bcfa1149e6ffc03e9242eb6ab21836" origin="Signed Maven Central release (Android build tooling)"/>
+         </artifact>
+         <artifact name="bcutil-jdk18on-1.79.pom">
+            <sha256 value="e24c1fb4cf1605405a6988e9e4d6e4b2e1f4393fc73a89a9452ae625ee311d02" origin="Signed Maven Central release (Android build tooling)"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>

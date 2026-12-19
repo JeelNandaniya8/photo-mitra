@@ -1,0 +1,18 @@
+<resources>
+    <string name="finder_title">Photo Finder</string>
+    <string name="finder_short">Finder</string>
+    <string name="finder_intro">Find yourself or friends in an album. Search with permission, on this device.</string>
+    <string name="finder_consent">I have permission to search this album for everyone selected.</string>
+    <string name="finder_temp">For the person joining this search</string>
+    <string name="finder_temp_notice">I agree to use my portrait to find me in this album. My face reference stays in memory for this search. Cancel to withdraw. Saved or shared copies may remain with others.</string>
+    <string name="finder_info">Results are suggestions. Review before saving or sharing. Originals can include location data. Copies outside Photo Mitra cannot be recalled.</string>
+    <string name="finder_lost">Access or consent changed. Results cleared. Choose the album again.</string>
+    <string name="finder_from_drive">Find photos from Drive</string>
+    <string name="finder_choose_files">Choose photos</string>
+    <string name="finder_choose_zip">Open ZIP</string>
+    <string name="finder_drive">Choose photos, then open Drive in the Android file picker. Select only photos you have permission to search.\n\nIf Drive is missing or you have a large album, download an authorized ZIP first and open it here.\n\nFolder links are unavailable. Your provider may use mobile data.</string>
+    <string name="finder_drive_visible">Only files visible to the authorized account can be checked. A link alone does not grant access.</string>
+    <string name="finder_wifi">Wi-Fi only</string>
+    <string name="finder_save">Save (%1$d)</string>
+    <string name="finder_share">Share (%1$d)</string>
+</resources>

@@ -1,0 +1,41 @@
+<resources>
+    <string name="pair_title">Connect in person</string>
+    <string name="pair_intro">To find a friend in your photos, invite them to send their face reference to this phone. You’ll compare a code together on each phone.</string>
+    <string name="pair_invite">Save an invitation</string>
+    <string name="pair_existing_file">Open an existing file</string>
+    <string name="pair_open_invite">Open a friend’s invitation</string>
+    <string name="pair_open_reply">Open a friend’s reply</string>
+    <string name="pair_invite_saved">Invitation saved</string>
+    <string name="pair_invite_saved_body">Give the invitation file to your friend. When they open it, compare this code on both phones. The invitation is good for one reply within 24 hours.</string>
+    <string name="pair_check_invite">Check the invitation</string>
+    <string name="pair_check_invite_body">Compare every group with the code on your friend’s phone. Continue only if they match and this is the person you want to find you in their photos.</string>
+    <string name="pair_invite_matches">The invitation codes match</string>
+    <string name="pair_face_title">Your reference for this friend</string>
+    <string name="pair_face_notice">Choose a clear photo of yourself with only your face. Photo Mitra will use it on this phone to make a sensitive face reference. Saving your reply gives this friend a copy they can use to match you in their gallery. You can’t take back a copy already sent.</string>
+    <string name="pair_name">Name your friend will see</string>
+    <string name="pair_select_photo">Agree and choose my photo</string>
+    <string name="pair_choose_reply">Save my encrypted reply</string>
+    <string name="pair_prepared">Reply ready</string>
+    <string name="pair_prepared_body">Only the device that made this invitation can open the reference. Save the reply file and give it to your friend. Your original photo stays here.</string>
+    <string name="pair_saved_reply">Reply saved</string>
+    <string name="pair_reply_code_help">Give the reply file to your friend. When they open it, show them this code on your phone to confirm the reply is yours.</string>
+    <string name="pair_check_reply">Add %1$s?</string>
+    <string name="pair_check_reply_body">Compare every group with the reply code on your friend’s phone. Adding them lets Photo Mitra use their reference to find their photos here.</string>
+    <string name="pair_add">Codes match · Add friend</string>
+    <string name="pair_added">%1$s is ready for matching.</string>
+    <string name="pair_done">Done</string>
+    <string name="pair_cancel">Cancel</string>
+    <string name="pair_wait">Preparing the transfer…</string>
+    <string name="pair_error">Couldn’t finish the transfer. Check the file and invitation. If including a wallet proof, sign a fresh request and try again. A new invitation replaces the previous one.</string>
+    <string name="pair_portrait_error">Choose a photo with one clear face. The photo must be under 20 MB.</string>
+    <string name="pair_resume">The transfer was interrupted. Open the file again.</string>
+    <string name="pair_compare_label">Comparison code</string>
+    <string name="pair_include_wallet">Include my Ethereum wallet proof</string>
+    <string name="pair_wallet_notice">Including the proof shares your wallet address with this friend and links it to your face reference. Sign a fresh request in Ethereum identity, then return here. Your friend must accept it within its 15-minute validity.</string>
+    <string name="pair_wallet_checked">Wallet signature checked · %1$s</string>
+    <string name="pair_wallet_absent">No wallet proof attached</string>
+    <string name="pair_previous_wallet">Previously approved wallet · %1$s</string>
+    <string name="pair_confirm_wallet_change">I checked this wallet change with my friend</string>
+    <string name="pair_wallet_failed">Open Ethereum identity and sign a fresh request for this phone before including its wallet proof.</string>
+    <item name="pair_include_wallet" type="id" />
+</resources>

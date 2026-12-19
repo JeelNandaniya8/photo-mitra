@@ -1,0 +1,33 @@
+<resources>
+    <string name="welcome_title">Find the photos\nthat feel like us.</string>
+    <string name="welcome_body">Find yourself in thousands of photos, or look for friends who agree. Matching stays on this phone. You choose what to share.</string>
+    <string name="people_ready_group">Photos to review</string>
+    <string name="account_edit_name">Edit display name</string>
+    <plurals name="people_uncertain_count">
+        <item quantity="one">%d uncertain photo</item>
+        <item quantity="other">%d uncertain photos</item>
+    </plurals>
+    <string name="people_your_friends">Your friends</string>
+    <string name="people_needs_attention">Needs attention</string>
+    <string name="people_no_photos">No photos pending</string>
+    <string name="people_finding_photos">Looking for photos</string>
+    <string name="people_suggested_pending">Suggested · %1$d\nUncertain · %2$d</string>
+    <string name="people_open_connections">Manage connections</string>
+    <string name="people_connection_choice">How would you like to connect?</string>
+    <string name="people_offline_pairing">Pair in person</string>
+    <string name="people_requests">Friend requests</string>
+    <string name="people_search_results">Search result</string>
+    <string name="people_register_first">Register this phone before comparing safety numbers with friends.</string>
+    <string name="people_member_options">More actions</string>
+    <string name="people_device_settings">Device settings</string>
+    <string name="people_search_heading">Find by username</string>
+    <string name="account_settings">Account settings</string>
+    <string name="account_identity_section">Profile</string>
+    <string name="account_match_section">Photo matching</string>
+    <string name="account_privacy_section">Privacy and account</string>
+    <string name="account_phone_unavailable">Phone sign-in is unavailable in this version.</string>
+    <string name="account_use_without_signin">You can browse and share photos without an account.</string>
+    <string name="account_service_unavailable">Account sign-in is unavailable in this version.</string>
+    <item name="account_action" type="id" />
+    <string name="viewer_index">%1$d/%2$d</string>
+</resources>

@@ -1,0 +1,15 @@
+gradle.projectsEvaluated {
+ [androidApp:"releaseRuntimeClasspath","device-attestation":"runtimeClasspath"].each { name,conf ->
+  def target=rootProject.project(":"+name)
+  target.tasks.register("inventory") {
+   doLast {
+    def cfg=target.configurations.getByName(conf)
+    def out=cfg.incoming.resolutionResult.allComponents.collect { c ->
+     [id:c.id.displayName,deps:c.dependencies.findAll { !it.constraint }.collect{it.selected.id.displayName}.unique().sort()]
+    }
+    def files=cfg.resolvedConfiguration.resolvedArtifacts.findAll {it.id.componentIdentifier instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier}.collect { [id:it.id.componentIdentifier.displayName,file:it.file.absolutePath] }
+    new File(System.getenv("D")+"/sbom/"+name+".json").text=groovy.json.JsonOutput.toJson([graph:out,files:files])
+   }
+  }
+ }
+}

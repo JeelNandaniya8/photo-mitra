@@ -1,0 +1,13 @@
+**
+!local-friend-network/package.json
+!local-friend-network/package-lock.json
+!local-friend-network/index.js
+!local-friend-network/registration.js
+!local-friend-network/hosted.js
+!local-friend-network/attestation-trust.js
+!local-friend-network/attestation-verifier.js
+!local-friend-network/device-possession.js
+!local-friend-network/runtime-policy.js
+!local-friend-network/maintenance.js
+!local-friend-network/relay.js
+!tools/device-attestation/build/install/device-attestation/lib/*.jar

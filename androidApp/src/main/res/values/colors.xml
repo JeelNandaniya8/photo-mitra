@@ -1,0 +1,18 @@
+<resources>
+    <color name="brand_icon_background">#0F384B</color>
+    <color name="canvas">#D6E6EB</color>
+    <color name="surface">#E6F0F3</color>
+    <color name="ink">#102E3B</color>
+    <color name="secondary">#395968</color>
+    <color name="accent">#114C66</color>
+    <color name="tint">#BED9E3</color>
+    <color name="outline">#B2CDD7</color>
+    <color name="viewer_ink">#E3F2F6</color>
+    <color name="viewer_canvas">#070F14</color>
+    <color name="viewer_secondary">#B5CCD7</color>
+    <color name="lilac">#ABCFDC</color>
+    <color name="sky">#C3DDE3</color>
+    <color name="sun">#B7D6E0</color>
+    <color name="dock">#103346</color>
+    <color name="dock_active">#A5DAE9</color>
+</resources>

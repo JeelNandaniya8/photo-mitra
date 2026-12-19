@@ -1,0 +1,21 @@
+Photo Mitra
+Copyright 2026 Jeel Unbound and contributors.
+
+This independent project is developed with AI assistance.
+It is not an official Ethereum Foundation project.
+
+Apache-2.0 applies only within this project directory. It does not grant
+rights to the unrelated parent workspace or to the Photo Mitra or
+Jeel Unbound names and marks.
+
+Bundled OpenCV Android 4.13.0 and SFace 2021dec retain Apache-2.0 terms.
+Bundled YuNet 2023mar retains its MIT licence. Model notices are included
+in androidApp/src/main/assets/models and docs/third-party. See the pinned
+component manifest there for sources, sizes and SHA-256 checksums.
+
+Third-party dependencies retain their respective licences and notices.
+The Gradle wrapper is provided by Gradle under Apache-2.0.
+
+Firebase Authentication and its Google/Android dependencies retain their
+respective vendor licences and service terms; this project licence does
+not change those terms. No provider credentials are included by default.
