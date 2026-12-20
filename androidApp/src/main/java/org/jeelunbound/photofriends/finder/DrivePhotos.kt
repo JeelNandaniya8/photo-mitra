@@ -12,6 +12,12 @@ internal fun validId(value: String) = value.also { require(opaqueId.matches(it))
 private const val DIRECTORY = "application/vnd.google-apps.folder"
 
 internal class DriveFolder(val id: String, val key: String?) {
+    // Rebuild the destination from allowlisted parts. Never forward account hints or tracking data.
+    fun externalUri(): Uri = Uri.Builder().scheme("https").authority("drive.google.com")
+        .appendPath("drive").appendPath("folders").appendPath(validId(id))
+        .apply { key?.let { appendQueryParameter("resourcekey",validId(it)) } }
+        .build()
+
     companion object {
         fun parse(value: String): DriveFolder {
             require(value.length <= 1024 && value.all { it.code in 33..126 })

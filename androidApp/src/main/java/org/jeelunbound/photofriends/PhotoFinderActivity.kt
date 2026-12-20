@@ -101,7 +101,7 @@ class PhotoFinderActivity : PhotoScreen() {
             Triple("Choose a folder","Includes subfolders",Mark.FOLDER),
             Triple("Select photos","Choose individual images",Mark.PHOTOS),
             Triple("Open ZIP archive","Search without unpacking",Mark.ZIP),
-            Triple("Google Drive","File picker or ZIP only",Mark.CLOUD)
+            Triple("Google Drive",getString(R.string.finder_drive_hint),Mark.CLOUD)
         )
         sources.forEachIndexed { i,(title,hint,mark) ->
             val item=row().apply {
@@ -125,21 +125,60 @@ class PhotoFinderActivity : PhotoScreen() {
             body.addView(item,block(this,if(i==0) 16 else 0))
         }
     }
+    private fun driveLinkField() = EditText(this).apply {
+        hint = getString(R.string.finder_drive_url)
+        isSingleLine = true
+        minHeight = px(48)
+        isSaveEnabled = false
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        if (android.os.Build.VERSION.SDK_INT >= 30) importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO
+        imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI or
+            android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        // Retain one byte beyond the parser limit so overlong links fail instead of opening a prefix.
+        filters = arrayOf(android.text.InputFilter.LengthFilter(1025))
+    }
+
     private fun drive() {
+        val link = driveLinkField()
         if (!DriveAccess.folderEnabled) {
+            // No API credentials. The user chooses an external app and then explicitly picks files.
+            val area = formColumn().apply {
+                val help = text(getString(R.string.finder_drive),15f,color=R.color.secondary).apply {
+                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                }
+                addView(link)
+                addView(action(getString(R.string.finder_open_link)) {
+                    val folder = runCatching { DriveFolder.parse(link.text.toString().trim()) }.getOrNull()
+                    if (folder == null) {
+                        help.setText(R.string.finder_bad_link)
+                        return@action
+                    }
+                    help.setText(R.string.finder_drive)
+                    val view = Intent(Intent.ACTION_VIEW,folder.externalUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+                    link.text.clear()
+                    link.clearFocus()
+                    try {
+                        startActivity(Intent.createChooser(view,getString(R.string.finder_open_link)))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        message(getString(R.string.finder_no_browser))
+                    } catch (_: SecurityException) {
+                        message(getString(R.string.finder_no_browser))
+                    }
+                },block(this@PhotoFinderActivity,6))
+                addView(help,block(this@PhotoFinderActivity,10))
+            }
             AlertDialog.Builder(this).setTitle(R.string.finder_from_drive)
-                .setMessage(R.string.finder_drive)
+                .setView(ScrollView(this).apply { addView(area) })
                 .setPositiveButton(R.string.finder_choose_files) { _,_ -> pick(2) }
                 .setNeutralButton(R.string.finder_choose_zip) { _,_ -> pick(3) }
-                .setNegativeButton(android.R.string.cancel,null).show()
+                .setNegativeButton(android.R.string.cancel,null)
+                .setOnDismissListener { link.text.clear() }
+                .create().apply {
+                    window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    show()
+                }
             return
-        }
-        val link = EditText(this).apply {
-            hint = "https://drive.google.com/drive/folders/…"
-            isSingleLine = true
-            isSaveEnabled = false
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         }
         val wifi = CheckBox(this).apply { setText(R.string.finder_wifi); isChecked = true; minHeight = px(48) }
         val area = formColumn().apply { addView(link); addView(wifi) }

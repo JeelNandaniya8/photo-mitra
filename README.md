@@ -26,7 +26,7 @@ Choose **Explore sample gallery** on the welcome screen. Open a photo, swipe to 
 2. Choose who to look for. A guest can agree in person to use a portrait for this search only. Confirm permission for the album and start the search.
 3. Review possible matches as they appear. **Uncertain** photos start unchecked. Preview the originals before saving or sharing your selection.
 
-For **Google Drive**, choose photos through Android's file picker if Drive appears there. You can also download an authorized ZIP and open it locally. The provider may use mobile data. Direct Drive folder links and live OAuth access remain disabled. See [Photo Finder](docs/PHOTO_FINDER.md) for limits and session behavior.
+Have a **Google Drive folder link**? In **Finder → Google Drive**, paste the link and choose **Open link in another app**. Pick a trusted app, download permitted photos or a ZIP, then return to **Choose photos** or **Open ZIP**. You can also select individual files in Android’s Drive provider if available. Downloads may use mobile data. [Photo Finder](docs/PHOTO_FINDER.md) searches only the files you select. Direct Drive API scanning stays disabled.
 
 ### Share with a friend offline
 
