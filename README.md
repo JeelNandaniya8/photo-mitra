@@ -1,5 +1,10 @@
 # Photo Mitra
 
+[![Download for Android](https://img.shields.io/badge/Download%20for%20Android-238636?style=for-the-badge)](https://github.com/JeelNandaniya8/photo-mitra/releases/download/v0.1-preview.2/PhotoMitra-0.1-preview.2-arm64.apk)
+
+**Android Preview 2 · Test build · Android 10+ (ARM64)**  
+This repository is private. Sign in to GitHub with repository access to download.
+
 **Find the photos your friends are in. Choose which ones to share.**
 
 After a trip, you might have hundreds of photos on your phone. Mira wants the ones she's in. With her permission, Photo Mitra finds likely matches on your Android device and puts them in a queue for you to review. If the photos are in someone else's ZIP archive, you can search that too.
