@@ -6,6 +6,10 @@ After a trip, you might have hundreds of photos on your phone. Mira wants the on
 
 **Android 10+ · Native Kotlin · Internal preview**
 
+[![Android APK downloads on GitHub Releases](docs/assets/android-download.svg)](https://github.com/JeelNandaniya8/photo-mitra/releases)
+
+**Preview pending.** The button opens GitHub Releases. The Android 10+ ARM64 test APK is awaiting upload. Only people with access to this private repository can view its releases.
+
 You can try the sample gallery without an account, a wallet or access to your photos. Live account services and connected face-reference exchange are disabled in the default build.
 
 | Photos | People | Photo Finder |
