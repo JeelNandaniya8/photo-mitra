@@ -3,7 +3,7 @@
 [![Download for Android](https://img.shields.io/badge/Download%20for%20Android-238636?style=for-the-badge)](https://github.com/JeelNandaniya8/photo-mitra/releases/download/v0.1-preview.2/PhotoMitra-0.1-preview.2-arm64.apk)
 
 **Android Preview 2 · Test build · Android 10+ (ARM64)**  
-This repository is private. Sign in to GitHub with repository access to download.
+No GitHub sign-in is required to download.
 
 **Find the photos your friends are in. Choose which ones to share.**
 
