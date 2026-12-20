@@ -1,5 +1,8 @@
 package org.jeelunbound.photofriends
 
+import android.content.Intent
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.jeelunbound.photofriends.core.*
@@ -15,6 +18,9 @@ class DriveFinderTest {
     private fun row(id:String, parent:String, type:String, size:Int=1, enabled:Boolean=true) =
         """{"id":"$id","parents":["$parent"],"trashed":false,"driveId":"shared","mimeType":"$type","resourceKey":"rk","size":"$size","version":"7","capabilities":{"canDownload":$enabled}}"""
     @Test fun scopedLinksAndTransport() {
+        assertEquals("https://drive.google.com/drive/folders/event?resourcekey=key_3",root.externalUri().toString())
+        assertEquals("https://drive.google.com/drive/folders/album",DriveFolder.parse(
+            "https://drive.google.com/drive/folders/album/?usp=sharing").externalUri().toString())
         listOf("http://drive.google.com/drive/folders/a","https://drive.google.com@invalid.example/drive/folders/a",
             "https://drive.google.com/drive/folders/a%2Fb","https://drive.google.com/drive/folders/a?resourcekey=t%0A",
             "https://drive.google.com/drive/folders/a?resourcekey=x&resourcekey=b").forEach {
@@ -249,24 +255,49 @@ class DriveFinderTest {
         val captured=java.util.concurrent.LinkedBlockingQueue<android.content.Intent>()
         val monitor=object: android.app.Instrumentation.ActivityMonitor() {
             override fun onStartActivity(intent: android.content.Intent): android.app.Instrumentation.ActivityResult? {
-                if (intent.action!=android.content.Intent.ACTION_OPEN_DOCUMENT) return null
+                if (intent.action !in setOf(Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_CHOOSER, Intent.ACTION_VIEW)) return null
                 captured.add(intent)
                 return android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED,null)
             }
         }
         fun tap(label:String) {
-            val want=androidx.test.uiautomator.By.desc(label)
-            val view=device.wait(androidx.test.uiautomator.Until.findObject(want),2000)
-                ?: device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.text(java.util.regex.Pattern.compile(label,2))),3000)
+            val want=if(label=="Google Drive") By.descStartsWith(label) else By.text(java.util.regex.Pattern.compile(label,2))
+            val view=device.wait(Until.findObject(want),5000)
             requireNotNull(view) { label }.click()
         }
         inst.addMonitor(monitor)
         try {
             androidx.test.core.app.ActivityScenario.launch(PhotoFinderActivity::class.java).use {
+                tap("Google Drive")
+                val field = By.clazz(android.widget.EditText::class.java)
+                fun input() = requireNotNull(device.wait(Until.findObject(field),5000))
+                val open = inst.targetContext.getString(R.string.finder_open_link)
+                input().text = "https://example.org/drive/folders/event"
+                tap(open)
+                assertTrue("Show the folder format",device.wait(Until.hasObject(
+                    By.text(inst.targetContext.getString(R.string.finder_bad_link))),3000))
+                assertTrue(captured.isEmpty())
+                val valid = "https://drive.google.com/drive/u/1/folders/event?usp=sharing&resourcekey=key_3"
+                input().text = valid
+                assertTrue("Replace the invalid URL",device.wait(Until.hasObject(By.text(valid)),3000))
+                tap(open)
+                val chooser = requireNotNull(captured.poll(4,java.util.concurrent.TimeUnit.SECONDS))
+                assertEquals(Intent.ACTION_CHOOSER,chooser.action)
+                @Suppress("DEPRECATION")
+                val view = requireNotNull(chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
+                assertEquals(Intent.ACTION_VIEW,view.action)
+                assertEquals(root.externalUri(),view.data)
+                assertTrue(view.hasCategory(Intent.CATEGORY_BROWSABLE))
+                assertNull(view.clipData)
+                assertNull(view.extras)
+                assertEquals(0,view.flags)
+                assertFalse(input().text.orEmpty().contains("key_3"))
+                tap("Cancel")
                 for ((button,mime) in listOf("Choose photos" to "image/*","Open ZIP" to "application/zip")) {
                     tap("Google Drive")
                     tap(button)
                     val intent=requireNotNull(captured.poll(3,java.util.concurrent.TimeUnit.SECONDS))
+                    assertEquals(Intent.ACTION_OPEN_DOCUMENT,intent.action)
                     assertEquals(mime,intent.type)
                     assertEquals(mime=="image/*",intent.getBooleanExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE,false))
                     assertEquals(0,intent.flags and android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)

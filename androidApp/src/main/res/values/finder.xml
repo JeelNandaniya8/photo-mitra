@@ -10,7 +10,12 @@
     <string name="finder_from_drive">Find photos from Drive</string>
     <string name="finder_choose_files">Choose photos</string>
     <string name="finder_choose_zip">Open ZIP</string>
-    <string name="finder_drive">Choose photos, then open Drive in the Android file picker. Select only photos you have permission to search.\n\nIf Drive is missing or you have a large album, download an authorized ZIP first and open it here.\n\nFolder links are unavailable. Your provider may use mobile data.</string>
+    <string name="finder_drive_hint">Folder link, photos or ZIP</string>
+    <string name="finder_drive">Open the link in a trusted app. Download the photos or ZIP if allowed, then come back to select them here. Only selected files are searched. Downloads may use mobile data.</string>
+    <string name="finder_drive_url">Paste a Drive folder link</string>
+    <string name="finder_open_link">Open link in another app</string>
+    <string name="finder_bad_link">Use a link starting with https://drive.google.com/drive/folders/</string>
+    <string name="finder_no_browser">Could not open the link. Choose photos or a ZIP instead.</string>
     <string name="finder_drive_visible">Only files visible to the authorized account can be checked. A link alone does not grant access.</string>
     <string name="finder_wifi">Wi-Fi only</string>
     <string name="finder_save">Save (%1$d)</string>
