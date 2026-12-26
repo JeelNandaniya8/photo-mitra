@@ -430,4 +430,4 @@ Restored the isolated Android 16 ARM64 `PhotoFriends_UI` AVD under `.tooling` an
 ## Photo Finder · cross-filter review
 
 - Selected shows originals in export order. Clearing a filtered view preserves choices outside it. Save and Share warn about hidden selections and offer review. Preview selection waits for validated bytes. Leaving the screen dismisses export confirmation.
-- Added four Kotlin selection regression cases. Remote checks only: resource references and 10,000 simulated transitions in a JavaScript model. Android compilation, JUnit, layout, accessibility and device testing remain unverified. No APK change.
+- Added four Kotlin selection regression cases. Initial remote checks covered resource references and 10,000 transitions in a JavaScript model. GitHub Actions found a recursive adapter reference and a quantity string lint error. Corrected both. See the Android preview workflow for final build and test results. Device layout, accessibility and live Firebase remain unverified.

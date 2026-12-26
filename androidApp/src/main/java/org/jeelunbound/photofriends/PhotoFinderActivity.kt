@@ -685,7 +685,7 @@ class PhotoFinderActivity : PhotoScreen() {
         val noun = if (items.size == 1) "original" else "originals"
         val entry = visit
         val outside = review.outsideView
-        val warning = if (outside > 0) getString(R.string.finder_outside_view, outside) + "\n\n" else ""
+        val warning = if (outside > 0) resources.getQuantityString(R.plurals.finder_outside_view, outside, outside) + "\n\n" else ""
         val dialog = AlertDialog.Builder(this).setTitle("$label ${items.size} $noun ($size)?")
             .setMessage("$warning${items.count { it.uncertain }} uncertain. Originals can include location data. Saved or shared copies can’t be recalled.$extra")
             .setNegativeButton("Cancel", null)
