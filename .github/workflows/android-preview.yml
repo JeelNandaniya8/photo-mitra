@@ -14,12 +14,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: 8b965eaf5054d6b8341f209a5838f4084172aca7
+          ref: 77149ab34315f73b6621be7f4c5b1521c5e00a4e
       - name: Check Android inputs
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "8b965eaf5054d6b8341f209a5838f4084172aca7"
+          test "$(git rev-parse HEAD)" = "77149ab34315f73b6621be7f4c5b1521c5e00a4e"
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
           test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
