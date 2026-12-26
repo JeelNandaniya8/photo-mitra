@@ -15,4 +15,14 @@
     <string name="finder_wifi">Wi-Fi only</string>
     <string name="finder_save">Save (%1$d)</string>
     <string name="finder_share">Share (%1$d)</string>
+    <string name="finder_selected">Selected (%1$d)</string>
+    <string name="finder_clear_shown">Clear this view</string>
+    <string name="finder_clear_all">Clear all</string>
+    <string name="finder_nothing_selected">No photos selected. Choose photos in All or a person’s tab.</string>
+    <plurals name="finder_outside_view">
+        <item quantity="one">%1$d selected photo is outside this view. Review your selection before continuing.</item>
+        <item quantity="other">%1$d selected photos are outside this view. Review your selection before continuing.</item>
+    </plurals>
+    <string name="finder_loading_photo">Loading photo</string>
+    <string name="finder_review">Review</string>
 </resources>

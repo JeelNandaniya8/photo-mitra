@@ -29,11 +29,13 @@ class PhotoFinderActivity : PhotoScreen() {
     private var available = listOf<Person>()
     private var chosen = linkedSetOf<Person>()
     private var search: FinderSearch? = null
-    private val hits = ArrayList<FinderHit>()
-    private val selected = linkedSetOf<FinderHit>()
-    private val visible = ArrayList<FinderHit>()
-    private var filter: String? = null
-    private var uncertainOnly = false
+    private val review = FinderReview()
+    private val hits get() = review.hits
+    private val visible get() = review.visible
+    private val selected get() = review.selected
+    private var selectedTab: Button? = null
+    private var previewChoice: Button? = null
+    private var exportDialog: AlertDialog? = null
     private var state = SearchState.PAUSED
     private var status: SearchUpdate? = null
     private var meter: ProgressBar?=null
@@ -340,9 +342,8 @@ class PhotoFinderActivity : PhotoScreen() {
                 status = update
                 if (update.state != SearchState.RUNNING || !task.paused) state = update.state
                 if (update.hits.isNotEmpty()) {
-                    hits.addAll(update.hits)
+                    review.append(update.hits)
                     uncertainCount += update.hits.count { it.uncertain }
-                    visible.addAll(update.hits.filter(::included))
                     adapter.notifyDataSetChanged()
                 }
                 refresh()
@@ -354,11 +355,6 @@ class PhotoFinderActivity : PhotoScreen() {
         search?.paused = true
         if (state == SearchState.RUNNING) state = SearchState.PAUSED
         refresh()
-    }
-    private fun included(hit: FinderHit) = when {
-        uncertainOnly -> hit.uncertain
-        filter != null -> filter in hit.people
-        else -> true
     }
     private fun rail(items: LinearLayout) = HorizontalScrollView(this).apply {
         isHorizontalScrollBarEnabled = false
@@ -387,22 +383,25 @@ class PhotoFinderActivity : PhotoScreen() {
         controls.addView(pause)
         controls.addView(action("Cancel") { home() })
         select = action("Select confirmed") {
-            selected.addAll(visible.filterNot { it.uncertain })
+            if (inFlight) return@action
+            review.selectConfirmed()
             adapter.notifyDataSetChanged()
             refresh()
         }
         controls.addView(select)
-        clearSelection=action("Clear selection") { selected.clear(); adapter.notifyDataSetChanged(); refresh() }
+        clearSelection = action(getString(R.string.finder_clear_shown)) {
+            if (inFlight) return@action
+            review.clearShown()
+            adapter.notifyDataSetChanged()
+            refresh()
+        }
         controls.addView(clearSelection)
         header.addView(rail(controls))
         val filters = row()
-        fun tab(name: String, id: String? = null, uncertain: Boolean = false) {
+        fun tab(name: String, mode: FinderTab, id: String? = null): Button {
             val index = filters.childCount
             val option = action(name) {
-                filter = id
-                uncertainOnly = uncertain
-                visible.clear()
-                visible.addAll(hits.filter(::included))
+                review.show(mode, id)
                 for (i in 0 until filters.childCount) {
                     val child = filters.getChildAt(i) as Button
                     highlight(child,i == index)
@@ -411,12 +410,14 @@ class PhotoFinderActivity : PhotoScreen() {
                 adapter.notifyDataSetChanged()
                 refresh()
             }
-            highlight(option,filter == id && uncertainOnly == uncertain)
+            highlight(option, mode == review.tab)
             filters.addView(option)
+            return option
         }
-        tab("All")
-        tab("Uncertain",uncertain=true)
-        chosen.forEach { tab(it.label,it.face.friendId) }
+        tab("All", FinderTab.ALL)
+        selectedTab = tab(getString(R.string.finder_selected, selected.size), FinderTab.SELECTED)
+        tab("Uncertain", FinderTab.UNCERTAIN)
+        chosen.forEach { tab(it.label, FinderTab.PERSON, it.face.friendId) }
         header.addView(rail(filters))
         body.addView(object : ScrollView(this) {
             override fun onMeasure(widthMeasureSpec: Int,heightMeasureSpec: Int) {
@@ -490,12 +491,25 @@ class PhotoFinderActivity : PhotoScreen() {
             text = when(state) { SearchState.RUNNING -> "Pause"; SearchState.CONTINUE -> "Continue"; else -> "Resume" }
             isEnabled = !inFlight && (state == SearchState.RUNNING || !pumping)
         }
-        clearSelection?.visibility=if(selected.isEmpty()) View.GONE else View.VISIBLE
-        select?.visibility=if(uncertainOnly) View.GONE else View.VISIBLE
-        select?.isEnabled = !uncertainOnly && visible.isNotEmpty() && !inFlight
+        selectedTab?.let { option ->
+            val countLabel = getString(R.string.finder_selected, selected.size)
+            if (option.text != countLabel) option.text = countLabel
+        }
+        val reviewing = review.tab == FinderTab.SELECTED
+        clearSelection?.apply {
+            visibility = if (review.selectedHere > 0) View.VISIBLE else View.GONE
+            isEnabled = !inFlight
+            setText(if (reviewing || review.tab == FinderTab.ALL) R.string.finder_clear_all else R.string.finder_clear_shown)
+        }
+        select?.visibility = if (reviewing || review.tab == FinderTab.UNCERTAIN) View.GONE else View.VISIBLE
+        select?.isEnabled = review.canSelectConfirmed && !inFlight
         placeholder?.apply {
             visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
-            text = if (!done) "Suggestions will appear here." else "No suggestions in this view."
+            text = when {
+                reviewing -> getString(R.string.finder_nothing_selected)
+                !done -> "Suggestions will appear here."
+                else -> "No suggestions in this view."
+            }
         }
         listOf(save,share).forEach { it?.isEnabled = selected.isNotEmpty() && !inFlight }
         save?.text = getString(R.string.finder_save,selected.size)
@@ -549,13 +563,15 @@ class PhotoFinderActivity : PhotoScreen() {
             }
             if (image==null && foreground.get() && loading.size<16 && loading.add(hit)) loadImage(hit,false)
             cell.unsure.visibility = if (hit.uncertain) View.VISIBLE else View.GONE
-            cell.check.contentDescription = "Select $title"
+            cell.check.contentDescription = title
             cell.check.isChecked = hit in selected
+            cell.photo.animate().cancel()
             cell.photo.scaleX=if(cell.check.isChecked) .94f else 1f
             cell.photo.scaleY=cell.photo.scaleX
             cell.check.setOnClickListener {
                 if (!inFlight) {
-                    if (cell.check.isChecked) selected.add(hit) else selected.remove(hit)
+                    review.setChecked(hit, cell.check.isChecked)
+                    if (review.tab == FinderTab.SELECTED) notifyDataSetChanged()
                     cell.check.confirmTap()
                     val size=if(cell.check.isChecked) .94f else 1f
                     cell.photo.animate().scaleX(size).scaleY(size).setDuration(150).start()
@@ -580,7 +596,11 @@ class PhotoFinderActivity : PhotoScreen() {
                 if (token.cancelled || (full && ticket!=previewTicket)) { bitmap?.recycle(); return@runOnUiThread }
                 if (bitmap == null || !auth.active()) return@runOnUiThread lost()
                 if (full) {
-                    (overlay as? ViewGroup)?.findViewWithTag<ImageView>("original")?.setImageBitmap(bitmap)
+                    (overlay as? ViewGroup)?.findViewWithTag<ImageView>("original")?.let { original ->
+                        original.setImageBitmap(bitmap)
+                        (overlay as? ViewGroup)?.findViewWithTag<View>("preview-loading")?.visibility = View.GONE
+                        previewChoice?.isEnabled = true
+                    }
                 } else {
                     thumbnails.put(hit.revision.revision,bitmap)
                     adapter.notifyDataSetChanged()
@@ -606,7 +626,13 @@ class PhotoFinderActivity : PhotoScreen() {
             contentDescription = describe(hit)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        val host=FrameLayout(this).apply { addView(original) }
+        val host = FrameLayout(this).apply {
+            addView(original)
+            addView(ProgressBar(context).apply {
+                tag = "preview-loading"
+                contentDescription = getString(R.string.finder_loading_photo)
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        }
         layer.addView(host,fillSpace())
         PhotoGestures(original,original,::closePhoto) {
             val show=layer.getChildAt(0).visibility!=View.VISIBLE
@@ -618,10 +644,14 @@ class PhotoFinderActivity : PhotoScreen() {
             setTextColor(android.graphics.Color.WHITE)
             setPadding(0,px(8),0,px(8))
         })
-        layer.addView(button(if (hit in selected) "Remove from selection" else "Select photo") {
-            if (!selected.remove(hit)) selected.add(hit)
+        val choice = button(if (hit in selected) "Remove from selection" else "Select photo") {
+            review.setChecked(hit, hit !in selected)
             closePhoto()
-        },block(this,6).apply {setMargins(px(14),px(6),px(14),px(10))})
+        }
+        // A failed or superseded preview must never enable selection of an unseen original.
+        choice.isEnabled = hit in selected
+        previewChoice = choice
+        layer.addView(choice,block(this,6).apply {setMargins(px(14),px(6),px(14),px(10))})
         overlay = layer
         root.getChildAt(0).visibility = View.INVISIBLE
         root.addView(layer)
@@ -633,13 +663,14 @@ class PhotoFinderActivity : PhotoScreen() {
         viewing = false
         root.removeView(overlay)
         overlay = null
+        previewChoice = null
         previewHit = null
         root.getChildAt(0).visibility = View.VISIBLE
         adapter.notifyDataSetChanged()
         refresh()
     }
     private fun confirm(sharing: Boolean) {
-        if (inFlight || selected.isEmpty()) return
+        if (inFlight || selected.isEmpty() || exportDialog?.isShowing == true) return
         stopReading()
         val items = selected.toList()
         val bytes = items.sumOf { it.bytes.toLong() }
@@ -652,11 +683,27 @@ class PhotoFinderActivity : PhotoScreen() {
         val extra = if (source?.remote == true) " May download up to $size again, plus retries and metadata." else ""
         val token = control
         val noun = if (items.size == 1) "original" else "originals"
-        AlertDialog.Builder(this).setTitle("$label ${items.size} $noun ($size)?")
-            .setMessage("${items.count { it.uncertain }} uncertain. Originals can include location data. Saved or shared copies can’t be recalled.$extra")
-            .setNegativeButton("Cancel",null).setPositiveButton(label) { _,_ ->
-                if (!token.cancelled && foreground.get()) export(items,sharing)
-            }.show()
+        val entry = visit
+        val outside = review.outsideView
+        val warning = if (outside > 0) resources.getQuantityString(R.plurals.finder_outside_view, outside, outside) + "\n\n" else ""
+        val dialog = AlertDialog.Builder(this).setTitle("$label ${items.size} $noun ($size)?")
+            .setMessage("$warning${items.count { it.uncertain }} uncertain. Originals can include location data. Saved or shared copies can’t be recalled.$extra")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(label) { _, _ ->
+                if (entry == visit && token === control && !token.cancelled && foreground.get() && !inFlight &&
+                    items == selected.toList()) export(items, sharing)
+            }
+        if (review.tab != FinderTab.SELECTED) {
+            dialog.setNeutralButton(R.string.finder_review) { _, _ ->
+                if (entry == visit && token === control && !token.cancelled && foreground.get()) {
+                    selectedTab?.performClick()
+                    selectedTab?.requestFocus()
+                }
+            }
+        }
+        exportDialog = dialog.setOnDismissListener { closed ->
+            if (exportDialog === closed) exportDialog = null
+        }.show()
     }
     private fun export(items: List<FinderHit>, sharing: Boolean) {
         val auth = scope ?: return
@@ -764,6 +811,7 @@ class PhotoFinderActivity : PhotoScreen() {
     override fun onStop() {
         foreground.set(false)
         visit++
+        exportDialog?.dismiss()
         main.removeCallbacks(watch)
         if (viewing) closePhoto()
         (source as? DrivePhotos)?.clearBytes()
@@ -788,6 +836,8 @@ class PhotoFinderActivity : PhotoScreen() {
         }
     }
     private fun clear() {
+        exportDialog?.dismiss()
+        exportDialog = null
         val old = search
         val input = source
         val refs = available
@@ -804,11 +854,9 @@ class PhotoFinderActivity : PhotoScreen() {
         source = null
         available = emptyList()
         chosen.clear()
-        hits.clear()
-        selected.clear()
-        visible.clear()
-        filter = null
-        uncertainOnly = false
+        review.clear()
+        selectedTab = null
+        previewChoice = null
         uncertainCount = 0
         previewTicket++
         viewing = false
