@@ -571,7 +571,7 @@ class PhotoFinderActivity : PhotoScreen() {
             cell.check.setOnClickListener {
                 if (!inFlight) {
                     review.setChecked(hit, cell.check.isChecked)
-                    if (review.tab == FinderTab.SELECTED) adapter.notifyDataSetChanged()
+                    if (review.tab == FinderTab.SELECTED) notifyDataSetChanged()
                     cell.check.confirmTap()
                     val size=if(cell.check.isChecked) .94f else 1f
                     cell.photo.animate().scaleX(size).scaleY(size).setDuration(150).start()
