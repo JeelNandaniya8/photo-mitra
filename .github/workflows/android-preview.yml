@@ -1,0 +1,64 @@
+name: Photo Mitra Android preview
+on:
+  push:
+    branches: [codex/android-preview-ci]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'JeelNandaniya8/photo-mitra' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: 8b965eaf5054d6b8341f209a5838f4084172aca7
+      - name: Check Android inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "8b965eaf5054d6b8341f209a5838f4084172aca7"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          python3 scripts/source_preflight.py
+      - name: Test Android and core, lint and build offline preview
+        run: |
+          ./gradlew --no-daemon --dependency-verification strict --max-workers=2 --console=plain \
+            :core:test :androidApp:testDebugUnitTest :androidApp:lintDebug \
+            :androidApp:compileReleaseKotlin :androidApp:assembleDebug
+      - name: Verify test reports and signed ARM64 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for folder in ['core/build/test-results/test','androidApp/build/test-results/testDebugUnitTest']:
+              tests = [case for report in Path(folder).glob('TEST-*.xml')
+                       for case in ET.parse(report).iter('testcase')]
+              assert tests and not any(c.find('failure') is not None or c.find('error') is not None for c in tests)
+              passed = [t for t in tests if t.find('skipped') is None]
+              print(folder, len(passed), 'passed,', len(tests)-len(passed), 'skipped')
+              if folder.startswith('androidApp'):
+                  assert sum(c.get('classname','').endswith('.FinderReviewTest') for c in passed) == 4
+          PY
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          apk=androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          "$bt/apksigner" verify --verbose "$apk"
+          "$bt/zipalign" -c -P 16 4 "$apk"
+          "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging"
+          grep -F "sdkVersion:'29'" "$RUNNER_TEMP/badging"
+          cp "$apk" PhotoMitra-Preview-ARM64.apk
+          sha256sum PhotoMitra-Preview-ARM64.apk >> "$GITHUB_STEP_SUMMARY"
+      - name: Downloadable Android preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: PhotoMitra-Preview-ARM64.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 3
