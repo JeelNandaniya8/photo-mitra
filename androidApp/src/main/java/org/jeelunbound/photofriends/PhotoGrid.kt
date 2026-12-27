@@ -6,7 +6,9 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Outline
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
@@ -43,7 +45,30 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
     private val worker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>())
     private val body = column(owner)
     @Volatile private var generation = 0
-    private class Tile(val grid: ViewGroup, val image: ImageView, val photo: GalleryPhoto) {
+    // The grid supplies EXACTLY both dimensions. A drawable change never resizes a tile.
+    private class Thumbnail(context: android.content.Context) : ImageView(context) {
+        private var binding = false
+
+        fun bind(bitmap: Bitmap?, unavailable: Boolean = false) {
+            binding = true
+            try {
+                // Keep both ends of wide group shots. Do not retain a reusable bitmap
+                // drawable after eviction from the scroll window.
+                scaleType = if (bitmap != null && bitmap.width > bitmap.height * 1.65f)
+                    ScaleType.FIT_CENTER else ScaleType.CENTER_CROP
+                if (unavailable) setImageResource(android.R.drawable.ic_dialog_alert)
+                else setImageDrawable(bitmap?.let { BitmapDrawable(resources, it) })
+            } finally {
+                binding = false
+            }
+        }
+
+        override fun requestLayout() {
+            if (!binding) super.requestLayout()
+        }
+    }
+
+    private class Tile(val grid: ViewGroup, val image: Thumbnail, val photo: GalleryPhoto) {
         var loading = false
         var decodedEdge = 0
         val targetEdge get() = maxOf(image.width, image.height).coerceIn(160, 820)
@@ -86,7 +111,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
         for (tile in tiles) {
             val band = window(tile)
             if (band == GalleryWindow.OUTSIDE) {
-                if (tile.image.drawable != null) tile.image.setImageDrawable(null)
+                if (tile.image.drawable != null) tile.image.bind(null)
                 continue
             }
             if (tile.loading || pending >= 2) continue
@@ -116,6 +141,8 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                     else -> null
                 }
             } catch (_: Exception) { null }
+            if (request != generation) return@execute
+            bitmap?.prepareToDraw()
             owner.runOnUiThread {
                 if (request != generation || owner.isDestroyed) return@runOnUiThread
                 pending--
@@ -128,8 +155,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                 }
                 if (window(tile) != GalleryWindow.OUTSIDE) {
                     tile.decodedEdge = edge
-                    if (bitmap != null) tile.image.setImageBitmap(bitmap)
-                    else tile.image.setImageResource(android.R.drawable.ic_dialog_alert)
+                    tile.image.bind(bitmap, unavailable = bitmap == null)
                 }
                 scheduleWindow()
             }
@@ -208,8 +234,10 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                 }
                 else {
                     val options = Bundle().apply {
-                        putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media._ID))
-                        putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
+                        // A single direction after a column list only applied to _ID on API 36.
+                        val added = MediaStore.Images.Media.DATE_ADDED
+                        val id = MediaStore.Images.Media._ID
+                        putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "$added DESC, $id DESC")
                     }
                     requireNotNull(owner.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                         arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED), options, cancel)).use { cursor ->
@@ -317,7 +345,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
             }
             body.addView(grid, block(owner))
             for ((index, photo) in items) {
-                val image = ImageView(owner).apply {
+                val image = Thumbnail(owner).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     background = owner.fill(R.color.outline, 12)
                     clipToOutline = true
