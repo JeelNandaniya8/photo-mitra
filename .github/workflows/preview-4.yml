@@ -1,0 +1,21 @@
+name: Preview 4 checks
+on:
+  push:
+    branches: [feature/preview-4-experience]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'JeelNandaniya8/photo-mitra' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check for an existing Android runtime without installing SDK packages
+        run: |
+          uname -m
+          if [ -d "$ANDROID_HOME/system-images" ]; then
+            find "$ANDROID_HOME/system-images" -name system.img
+          else
+            echo "No preinstalled system images"
+          fi
+          if [ -c /dev/kvm ]; then echo "KVM present"; fi
