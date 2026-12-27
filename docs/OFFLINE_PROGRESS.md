@@ -431,3 +431,9 @@ Restored the isolated Android 16 ARM64 `PhotoFriends_UI` AVD under `.tooling` an
 
 - Selected shows originals in export order. Clearing a filtered view preserves choices outside it. Save and Share warn about hidden selections and offer review. Preview selection waits for validated bytes. Leaving the screen dismisses export confirmation.
 - Added four Kotlin selection regression cases. Initial remote checks covered resource references and 10,000 transitions in a JavaScript model. GitHub Actions found a recursive adapter reference and a quantity string lint error. Corrected both. See the Android preview workflow for final build and test results. Device layout, accessibility and live Firebase remain unverified.
+
+## Preview 4 · experience branch
+
+- Gallery prioritizes visible thumbnails with two outstanding requests at most. Finder binds cache misses to individual cells. Friend scans refresh changed rows, and viewer gestures lock direction before release. Device access and reviewed-original checks remain in place.
+- [Actions 52131070143](https://github.com/JeelNandaniya8/photo-mitra/actions/runs/52131070143) on `d98f6e842e30` passed preflight, strict Gradle verification, 92 core and 20 Android JVM tests (0 skipped), debug lint, release Kotlin and debug instrumentation compilation after a gesture indentation fix. The 60-tile test classifies 12 visible and 12 nearby tiles for one synthetic viewport. It does not measure decodes or frame times.
+- The hosted runner had no Android system image. Native tests including Finder targets, first-use walkthrough, screenshots, recording, TalkBack and new frame timings remain unverified. The earlier SwiftShader 81/226 result has no per-frame trace to isolate causes. No release or APK export.
