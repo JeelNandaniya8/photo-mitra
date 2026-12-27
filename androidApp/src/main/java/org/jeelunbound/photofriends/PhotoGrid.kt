@@ -42,7 +42,102 @@ internal data class GalleryFocus(val photo: GalleryPhoto, val keyboard: Boolean,
 internal class PhotoGrid(private val owner: Activity, private val status: (Int?, Boolean) -> Unit) : ScrollView(owner) {
     private val worker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>())
     private val body = column(owner)
-    private var generation = 0
+    @Volatile private var generation = 0
+    private class Tile(val grid: ViewGroup, val image: ImageView, val photo: GalleryPhoto) {
+        var loading = false
+    }
+    private val tiles = ArrayList<Tile>(60)
+    private var signal = android.os.CancellationSignal()
+    private var pending = 0
+    private var queued = false
+    private val refreshWindow = Runnable {
+        queued = false
+        fillWindow()
+    }
+
+    private fun scheduleWindow() {
+        if (queued || tiles.isEmpty() || worker.isShutdown) return
+        queued = true
+        postOnAnimation(refreshWindow)
+    }
+
+    override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
+        super.onScrollChanged(l, t, oldl, oldt)
+        scheduleWindow()
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        scheduleWindow()
+    }
+
+    private fun window(tile: Tile): GalleryWindow {
+        if (tile.photo.sample != null) return GalleryWindow.VISIBLE
+        val top = body.top + tile.grid.top + tile.image.top
+        return GalleryWindow.classify(top, top + tile.image.height, scrollY, height)
+    }
+
+    // Leave at most one request waiting behind the running decode on the serial worker.
+    private fun fillWindow() {
+        if (height == 0 || !isAttachedToWindow || worker.isShutdown) return
+        var visible: Tile? = null
+        var near: Tile? = null
+        for (tile in tiles) {
+            val band = window(tile)
+            if (band == GalleryWindow.OUTSIDE && tile.image.drawable != null) tile.image.setImageDrawable(null)
+            if (tile.loading || tile.image.drawable != null) continue
+            if (band == GalleryWindow.VISIBLE) {
+                if (visible == null) visible = tile
+                else if (pending == 0) { enqueue(visible); visible = tile }
+            } else if (band == GalleryWindow.NEAR && near == null) near = tile
+        }
+        if (pending < 2) (visible ?: near)?.let(::enqueue)
+    }
+
+    private fun enqueue(tile: Tile) {
+        tile.loading = true
+        pending++
+        val request = generation
+        val cancel = signal
+        val photo = tile.photo
+        val edge = maxOf(tile.image.width, tile.image.height).coerceIn(160, 820)
+        worker.execute {
+            val bitmap = try {
+                when {
+                    request != generation -> null
+                    photo.sample != null -> owner.samplePrint(photo.sample)
+                    owner.photoAccess() -> owner.contentResolver.loadThumbnail(requireNotNull(photo.uri), Size(edge, edge), cancel)
+                    else -> null
+                }
+            } catch (_: Exception) { null }
+            owner.runOnUiThread {
+                if (request != generation || owner.isDestroyed) return@runOnUiThread
+                pending--
+                tile.loading = false
+                if (photo.sample == null && !owner.photoAccess()) {
+                    resetWindow()
+                    body.removeAllViews()
+                    status(null, false)
+                    return@runOnUiThread
+                }
+                if (window(tile) != GalleryWindow.OUTSIDE) {
+                    if (bitmap != null) tile.image.setImageBitmap(bitmap)
+                    else tile.image.setImageResource(android.R.drawable.ic_dialog_alert)
+                }
+                scheduleWindow()
+            }
+        }
+    }
+
+    private fun resetWindow() {
+        generation++
+        signal.cancel()
+        worker.queue.clear()
+        removeCallbacks(refreshWindow)
+        queued = false
+        pending = 0
+        tiles.clear()
+    }
     private var restoreY = 0
     var page = 0
     var onPage: (Int)->Unit = {}
@@ -84,10 +179,13 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
     }
 
     fun load(sample: Boolean, scrollRestore: Int? = null, restoreFocus: GalleryFocus? = null) {
-        val request = ++generation
+        resetWindow()
+        signal = android.os.CancellationSignal()
+        val request = generation
+        val cancel = signal
         restoreY = scrollRestore ?: scrollY
-        worker.queue.clear()
-        if (body.childCount == 0) body.addView(owner.text(owner.getString(R.string.library_loading), 15f, color = R.color.secondary).apply {
+        body.removeAllViews()
+        body.addView(owner.text(owner.getString(R.string.library_loading), 15f, color = R.color.secondary).apply {
             setPadding(owner.px(22), owner.px(14), owner.px(22), 0)
             accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         })
@@ -97,14 +195,17 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
             var more=false
             var actualPage=requestedPage
             val photos: List<GalleryPhoto>? = try {
-                if (sample) (1..6).filter { owner.assets.list("samples")?.contains("photo$it.jpg") == true }.map { GalleryPhoto(null, it, 0) }
+                if (sample) {
+                    val names = owner.assets.list("samples").orEmpty()
+                    (1..5).filter { "photo$it.jpg" in names }.map { GalleryPhoto(null, it, 0) }
+                }
                 else {
                     val options = Bundle().apply {
                         putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media._ID))
                         putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
                     }
                     requireNotNull(owner.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED), options, null)).use { cursor ->
+                        arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED), options, cancel)).use { cursor ->
                         actualPage=actualPage.coerceIn(0, maxOf(0,cursor.count-1)/60)
                         cursor.moveToPosition(actualPage*60-1)
                         more=cursor.count-actualPage*60>60
@@ -133,7 +234,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                         render(photos, sample, request, restoreFocus)
                         if(more) body.addView(owner.button("Older photos",false){jump(page+1)},block(owner))
                     }
-                    post { scrollTo(0, restoreY) }
+                    post { if (request == generation) { scrollTo(0, restoreY); scheduleWindow() } }
                 }
             }
         }
@@ -146,13 +247,16 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
             }, block(owner))
             return
         }
-        val today = LocalDate.now()
-        val groups = photos.withIndex().groupBy { if (sample) today else Instant.ofEpochMilli(it.value.time).atZone(ZoneId.systemDefault()).toLocalDate() }
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val yesterday = today.minusDays(1)
+        val dateLabel = DateTimeFormatter.ofPattern("MMM d, yyyy")
+        val groups = photos.withIndex().groupBy { if (sample) today else Instant.ofEpochMilli(it.value.time).atZone(zone).toLocalDate() }
         for ((date, items) in groups) {
             val title = if (sample) owner.getString(R.string.sample_collection) else when (date) {
                 today -> owner.getString(R.string.today)
-                today.minusDays(1) -> owner.getString(R.string.yesterday)
-                else -> date.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+                yesterday -> owner.getString(R.string.yesterday)
+                else -> date.format(dateLabel)
             }
             body.addView(owner.text(title, 16f, true).apply {
                 isAccessibilityHeading = true
@@ -228,18 +332,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                 }
                 grid.addView(image)
                 if (restoreFocus?.photo == photo) restoreTileFocus(image, request, !sample, restoreFocus)
-                worker.execute {
-                    val bitmap = try {
-                        if (photo.sample != null) {
-                            owner.samplePrint(photo.sample)
-                        } else if (owner.photoAccess()) owner.contentResolver.loadThumbnail(requireNotNull(photo.uri), if(index==0) Size(820,820) else Size(420,420), null) else null
-                    } catch (_: Exception) { null }
-                    owner.runOnUiThread { if (!owner.isDestroyed && request == generation && (sample || owner.photoAccess())) {
-                        image.setImageBitmap(bitmap)
-                        if(bitmap==null) image.setImageResource(android.R.drawable.ic_dialog_alert)
-                        if(index<8 && restoreY==0) image.appear(5,190)
-                    } }
-                }
+                tiles.add(Tile(grid, image, photo))
             }
         }
     }
@@ -269,5 +362,5 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
         })
     }
 
-    fun dispose() { generation++; worker.shutdownNow() }
+    fun dispose() { resetWindow(); worker.shutdownNow() }
 }

@@ -56,7 +56,8 @@ class PhotoFinderActivity : PhotoScreen() {
     private val thumbnails = object : LruCache<String,Bitmap>(8*1024*1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
-    private val loading = mutableSetOf<FinderHit>()
+    private var thumbnailPending = false
+    private var fillPosted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,19 +96,18 @@ class PhotoFinderActivity : PhotoScreen() {
     private fun home() {
         clear()
         screen(true,::finish)
-        body.addView(prints(folder=true,compact=resources.configuration.screenHeightDp<640))
-        body.addView(pageTitle(getString(R.string.finder_title),34f).apply { gravity=Gravity.CENTER },block(this,12))
-        body.addView(text(getString(R.string.finder_intro),16f,color=R.color.secondary)
-            .apply { gravity=Gravity.CENTER },block(this,7))
+        // Keep the source list above the fold. The print collage belongs to Welcome.
+        body.addView(pageTitle(getString(R.string.finder_title), 32f), block(this, 4))
+        body.addView(text(getString(R.string.finder_intro), 16f, color = R.color.secondary), block(this, 8))
         val sources=listOf(
-            Triple("Choose a folder","Includes subfolders",Mark.FOLDER),
-            Triple("Select photos","Choose individual images",Mark.PHOTOS),
-            Triple("Open ZIP archive","Search without unpacking",Mark.ZIP),
-            Triple("Google Drive","File picker or ZIP only",Mark.CLOUD)
+            Triple("Choose a folder","Search inside subfolders too",Mark.FOLDER),
+            Triple("Select photos","Pick individual images",Mark.PHOTOS),
+            Triple("Open ZIP archive","No need to unzip it first",Mark.ZIP),
+            Triple("Google Drive","Choose files or a ZIP, not a link",Mark.CLOUD)
         )
         sources.forEachIndexed { i,(title,hint,mark) ->
             val item=row().apply {
-                minimumHeight=px(74)
+                minimumHeight = px(72)
                 setPadding(px(4),px(7),px(4),px(7))
                 background=pressable()
                 val symbol=PhotoMark(context,mark).apply {
@@ -118,7 +118,7 @@ class PhotoFinderActivity : PhotoScreen() {
                     importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                     addView(text(title,18f,true))
                     addView(text(hint,14f,color=R.color.secondary),block(context,3))
-                },weight().apply { marginStart=px(16) })
+                },weight().apply { marginStart=px(12) })
                 addView(PhotoMark(context,Mark.NEXT,R.color.secondary),LinearLayout.LayoutParams(px(24),px(24)))
                 contentDescription="$title, $hint"
                 isFocusable=true
@@ -318,7 +318,7 @@ class PhotoFinderActivity : PhotoScreen() {
             { underPressure(applicationContext) },
             { OpenCvFaceAnalyzer.get(applicationContext).analyze(it).map { face -> face.embedding } },
             { key,image ->
-                val scale = 300.0 / maxOf(image.width,image.height)
+            val scale = minOf(1.0, 300.0 / maxOf(image.width,image.height))
                 val small = Bitmap.createScaledBitmap(image,maxOf(1,(scale*image.width).toInt()),maxOf(1,(scale*image.height).toInt()),true)
                 if (!token.cancelled) {
                     thumbnails.put(key, if (small===image) image.copy(Bitmap.Config.ARGB_8888,false) else small)
@@ -342,9 +342,10 @@ class PhotoFinderActivity : PhotoScreen() {
                 status = update
                 if (update.state != SearchState.RUNNING || !task.paused) state = update.state
                 if (update.hits.isNotEmpty()) {
+                    val previousSize = visible.size
                     review.append(update.hits)
                     uncertainCount += update.hits.count { it.uncertain }
-                    adapter.notifyDataSetChanged()
+                    if (visible.size != previousSize) adapter.notifyDataSetChanged()
                 }
                 refresh()
                 pump()
@@ -357,7 +358,7 @@ class PhotoFinderActivity : PhotoScreen() {
         refresh()
     }
     private fun rail(items: LinearLayout) = HorizontalScrollView(this).apply {
-        isHorizontalScrollBarEnabled = false
+        isHorizontalScrollBarEnabled = true
         addView(items)
         setPadding(px(10),0,px(10),0)
     }
@@ -485,10 +486,11 @@ class PhotoFinderActivity : PhotoScreen() {
             isIndeterminate=total==null || total<=0
             if(total!=null && total>0){ max=total;progress=u?.scanned ?: 0 }
         }
-        progress?.text = details
+        if (progress?.text != details) progress?.text = details
         pause?.apply {
             visibility = if (done) View.GONE else View.VISIBLE
-            text = when(state) { SearchState.RUNNING -> "Pause"; SearchState.CONTINUE -> "Continue"; else -> "Resume" }
+            val labelText = when(state) { SearchState.RUNNING -> "Pause"; SearchState.CONTINUE -> "Continue"; else -> "Resume" }
+            if (text != labelText) text = labelText
             isEnabled = !inFlight && (state == SearchState.RUNNING || !pumping)
         }
         selectedTab?.let { option ->
@@ -499,23 +501,36 @@ class PhotoFinderActivity : PhotoScreen() {
         clearSelection?.apply {
             visibility = if (review.selectedHere > 0) View.VISIBLE else View.GONE
             isEnabled = !inFlight
-            setText(if (reviewing || review.tab == FinderTab.ALL) R.string.finder_clear_all else R.string.finder_clear_shown)
+            val clearLabel = getString(if (reviewing || review.tab == FinderTab.ALL) R.string.finder_clear_all else R.string.finder_clear_shown)
+            if (text != clearLabel) text = clearLabel
         }
         select?.visibility = if (reviewing || review.tab == FinderTab.UNCERTAIN) View.GONE else View.VISIBLE
         select?.isEnabled = review.canSelectConfirmed && !inFlight
         placeholder?.apply {
             visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
-            text = when {
-                reviewing -> getString(R.string.finder_nothing_selected)
-                !done -> "Suggestions will appear here."
-                else -> "No suggestions in this view."
+            if (visible.isEmpty()) {
+                val hint = when {
+                    reviewing -> getString(R.string.finder_nothing_selected)
+                    state == SearchState.CONTINUE -> "Choose Continue to check more photos."
+                    !done && state != SearchState.RUNNING -> "Resume the search to check more photos."
+                    !done -> "Matches will appear as photos are checked."
+                    review.tab == FinderTab.UNCERTAIN -> "No uncertain photos among those checked."
+                    review.tab == FinderTab.PERSON -> "No matches for this person yet. Try All."
+                    else -> "No matches in the photos checked. Try a different album."
+                }
+                if (text != hint) text = hint
             }
         }
-        listOf(save,share).forEach { it?.isEnabled = selected.isNotEmpty() && !inFlight }
-        save?.text = getString(R.string.finder_save,selected.size)
-        share?.text = getString(R.string.finder_share,selected.size)
-        share?.let {
-            it.background = pressable(if (it.isEnabled) R.color.accent else R.color.tint,19)
+        val enabled = selected.isNotEmpty() && !inFlight
+        save?.apply {
+            isEnabled = enabled
+            val labelText = getString(R.string.finder_save, selected.size)
+            if (text != labelText) text = labelText
+        }
+        share?.apply {
+            val labelText = getString(R.string.finder_share, selected.size)
+            isEnabled = enabled
+            if (text != labelText) text = labelText
         }
     }
 
@@ -523,7 +538,12 @@ class PhotoFinderActivity : PhotoScreen() {
         (if (hit.uncertain) "Uncertain · " else "") + chosen.filter { it.face.friendId in hit.people }.joinToString { it.label }
 
     private inner class Cell : FrameLayout(this@PhotoFinderActivity) {
-        var shown: FinderHit?=null
+        var bound: FinderHit? = null
+        fun showThumbnail(bitmap: Bitmap?) {
+            photo.scaleType = if (bitmap != null && bitmap.width > 1.55f * bitmap.height)
+                ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+            photo.setImageBitmap(bitmap)
+        }
         val photo = ImageView(context).apply {
             scaleType=ImageView.ScaleType.CENTER_CROP
             background=fill(R.color.outline,12)
@@ -554,33 +574,70 @@ class PhotoFinderActivity : PhotoScreen() {
             val title = "Photo ${position+1}, ${describe(hit)}"
             cell.photo.contentDescription = "Preview $title"
             cell.photo.setOnClickListener { if (!inFlight) openPhoto(hit) }
-            val image = thumbnails.get(hit.revision.revision)
-            cell.photo.scaleType=if(image!=null && image.width>1.55f*image.height) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-            cell.photo.setImageBitmap(image)
-            if(image!=null && cell.shown!=hit) {
-                cell.shown=hit
-                cell.photo.appear(8,190)
+            val changed = cell.bound !== hit
+            if (changed) {
+                cell.bound = hit
+                cell.check.animate().cancel()
+                cell.check.scaleX = 1f
+                cell.check.scaleY = 1f
+                cell.showThumbnail(thumbnails.get(hit.revision.revision))
             }
-            if (image==null && foreground.get() && loading.size<16 && loading.add(hit)) loadImage(hit,false)
+            if (cell.photo.drawable == null) requestThumbnails()
             cell.unsure.visibility = if (hit.uncertain) View.VISIBLE else View.GONE
             cell.check.contentDescription = title
             cell.check.isChecked = hit in selected
-            cell.photo.animate().cancel()
-            cell.photo.scaleX=if(cell.check.isChecked) .94f else 1f
-            cell.photo.scaleY=cell.photo.scaleX
+            if (changed || cell.photo.isSelected != cell.check.isChecked) {
+                cell.photo.isSelected = cell.check.isChecked
+                cell.photo.animate().cancel()
+                cell.photo.scaleX = if (cell.check.isChecked) .94f else 1f
+                cell.photo.scaleY = cell.photo.scaleX
+            }
             cell.check.setOnClickListener {
                 if (!inFlight) {
                     review.setChecked(hit, cell.check.isChecked)
                     if (review.tab == FinderTab.SELECTED) notifyDataSetChanged()
                     cell.check.confirmTap()
-                    val size=if(cell.check.isChecked) .94f else 1f
-                    cell.photo.animate().scaleX(size).scaleY(size).setDuration(150).start()
+                    cell.photo.isSelected = cell.check.isChecked
+                    val size = if (cell.check.isChecked) .94f else 1f
+                    cell.photo.animate().cancel()
+                    if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                        cell.photo.animate().scaleX(size).scaleY(size).setDuration(150).start()
+                    } else {
+                        cell.photo.scaleX = size
+                        cell.photo.scaleY = size
+                    }
                     refresh()
                 } else cell.check.isChecked = hit in selected
             }
             return cell
         }
     }
+    // A recycled grid cell can change owners during I/O. Resolve visible bindings
+    // after layout and queue only one cache miss ahead of a preview or export.
+    private val fillThumbnails = Runnable {
+        fillPosted = false
+        val list = grid ?: return@Runnable
+        if (!foreground.get() || viewing || inFlight || thumbnailPending || scope == null) return@Runnable
+        for (i in 0 until list.childCount) {
+            val cell = list.getChildAt(i) as? Cell ?: continue
+            val hit = cell.bound ?: continue
+            if (cell.photo.drawable != null) continue
+            val cached = thumbnails.get(hit.revision.revision)
+            if (cached != null) cell.showThumbnail(cached)
+            else if (!thumbnailPending) {
+                thumbnailPending = true
+                loadImage(hit, false)
+            }
+        }
+    }
+
+    private fun requestThumbnails() {
+        val list = grid ?: return
+        if (fillPosted || thumbnailPending || viewing || !foreground.get()) return
+        fillPosted = true
+        list.postOnAnimation(fillThumbnails)
+    }
+
     private fun loadImage(hit: FinderHit, full: Boolean) {
         val ticket = previewTicket
         val token = control
@@ -592,8 +649,11 @@ class PhotoFinderActivity : PhotoScreen() {
                 }
             }.getOrNull()
             runOnUiThread {
-                if (!full) loading.remove(hit)
-                if (token.cancelled || (full && ticket!=previewTicket)) { bitmap?.recycle(); return@runOnUiThread }
+                if (token !== control || token.cancelled || (full && ticket != previewTicket)) {
+                    bitmap?.recycle()
+                    return@runOnUiThread
+                }
+                if (!full) thumbnailPending = false
                 if (bitmap == null || !auth.active()) return@runOnUiThread lost()
                 if (full) {
                     (overlay as? ViewGroup)?.findViewWithTag<ImageView>("original")?.let { original ->
@@ -603,7 +663,13 @@ class PhotoFinderActivity : PhotoScreen() {
                     }
                 } else {
                     thumbnails.put(hit.revision.revision,bitmap)
-                    adapter.notifyDataSetChanged()
+                    grid?.let { list ->
+                        for (i in 0 until list.childCount) {
+                            val cell = list.getChildAt(i) as? Cell ?: continue
+                            if (cell.bound === hit) cell.showThumbnail(bitmap)
+                        }
+                    }
+                    requestThumbnails()
                 }
             }
         }
@@ -747,6 +813,7 @@ class PhotoFinderActivity : PhotoScreen() {
                         message("Share menu opened. Delivery isn’t confirmed.")
                     } catch (_: Exception) { batch.discard(); message("Couldn’t open sharing. Try again.") }
                 } else message("Saved $saved to Pictures / Photo Mitra.")
+                requestThumbnails()
                 refresh()
             }
         }
@@ -862,7 +929,9 @@ class PhotoFinderActivity : PhotoScreen() {
         viewing = false
         overlay = null
         previewHit = null
-        loading.clear()
+        grid?.removeCallbacks(fillThumbnails)
+        thumbnailPending = false
+        fillPosted = false
         thumbnails.evictAll()
         status = null
         pumping = false

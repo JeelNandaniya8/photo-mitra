@@ -17,7 +17,7 @@ internal val settle = PathInterpolator(.18f,.82f,.28f,1f)
 internal fun View.appear(distance: Int = 10, duration: Long = 260) {
     if (!ValueAnimator.areAnimatorsEnabled()) return
     animate().cancel()
-    alpha = .45f
+    alpha = .78f
     translationY = context.px(distance).toFloat()
     animate().alpha(1f).translationY(0f).setInterpolator(settle).setDuration(duration).start()
 }
@@ -98,11 +98,6 @@ internal fun Context.prints(folder: Boolean = false, compact: Boolean = false): 
             val bitmap=runCatching { app.samplePrint(sample) }.getOrNull()
             picture.post { picture.setImageBitmap(bitmap) }
         }
-        if (ValueAnimator.areAnimatorsEnabled()) {
-            frame.rotation=0f
-            frame.translationX = -offset * resources.displayMetrics.density
-            frame.animate().rotation(turn).translationX(0f).setDuration(390).setInterpolator(settle).start()
-        }
     }
     if (folder) panel.addView(PhotoMark(this,Mark.FINDER,R.color.canvas).apply {
         background=fill(R.color.accent,25)
@@ -138,7 +133,7 @@ internal fun Context.albumDock(current: Mark, previous: Mark?, move: (Mark) -> U
                     if(previous!=null && previous!=current && ValueAnimator.areAnimatorsEnabled()) highlight.post {
                         highlight.translationX=(marks.indexOf(previous)-i)*highlight.width.toFloat()*
                             (if (layoutDirection==View.LAYOUT_DIRECTION_RTL) -1 else 1)
-                        highlight.animate().translationX(0f).setDuration(240).setInterpolator(settle).start()
+                    highlight.animate().translationX(0f).setDuration(190).setInterpolator(settle).start()
                     }
                 }
                 val color = if(active) R.color.dock else R.color.viewer_ink

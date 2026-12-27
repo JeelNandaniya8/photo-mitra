@@ -338,8 +338,6 @@ internal class FriendPhotoScreen(
         undo.isEnabled = !busy
         retry.isEnabled = !busy
         send.isEnabled = !busy && selected.isNotEmpty()
-        send.background = if (send.isEnabled) owner.pressable(R.color.accent,19) else owner.fill(R.color.tint, 19)
-        send.setTextColor(owner.getColor(if (send.isEnabled) R.color.canvas else R.color.secondary))
         for (index in 0 until grid.childCount) (grid.getChildAt(index) as? Tile)?.updateCheck()
     }
 
@@ -370,6 +368,7 @@ internal class FriendPhotoScreen(
             background = owner.pressable(radius = 24)
         }
         private var bound: PhotoRevision? = null
+        private var pictureChecked: Boolean? = null
         private var signal: CancellationSignal? = null
         private var task: Runnable? = null
 
@@ -402,10 +401,17 @@ internal class FriendPhotoScreen(
 
         fun updateCheck() {
             check.isChecked = bound in selected
-            val scale=if(check.isChecked) .955f else 1f
-            picture.animate().cancel()
-            if(picture.drawable==null) { picture.scaleX=scale;picture.scaleY=scale }
-            else picture.animate().scaleX(scale).scaleY(scale).setDuration(155).setInterpolator(settle).start()
+            if (pictureChecked != check.isChecked) {
+                val scale = if (check.isChecked) .955f else 1f
+                picture.animate().cancel()
+                if (pictureChecked == null || picture.drawable == null || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    picture.scaleX = scale
+                    picture.scaleY = scale
+                } else {
+                    picture.animate().scaleX(scale).scaleY(scale).setDuration(155).setInterpolator(settle).start()
+                }
+                pictureChecked = check.isChecked
+            }
             check.isEnabled = !busy
             picture.isEnabled = !busy
         }
@@ -453,8 +459,12 @@ internal class FriendPhotoScreen(
             signal = null
             task = null
             bound = null
+            pictureChecked = null
+            picture.animate().cancel()
+            check.animate().cancel()
+            check.scaleX = 1f
+            check.scaleY = 1f
             picture.setImageDrawable(null)
-            picture.background = owner.fill(R.color.tint, 4)
         }
     }
 

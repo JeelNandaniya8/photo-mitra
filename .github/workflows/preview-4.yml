@@ -2,6 +2,7 @@ name: Preview 4 checks
 on:
   push:
     branches: [feature/preview-4-experience]
+    paths-ignore: ["docs/**", "**/*.md"]
 permissions:
   contents: read
 jobs:
@@ -10,12 +11,37 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - name: Check for an existing Android runtime without installing SDK packages
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Android inputs
+        shell: bash
         run: |
-          uname -m
-          if [ -d "$ANDROID_HOME/system-images" ]; then
-            find "$ANDROID_HOME/system-images" -name system.img
-          else
-            echo "No preinstalled system images"
-          fi
-          if [ -c /dev/kvm ]; then echo "KVM present"; fi
+          set -euo pipefail
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          python3 scripts/source_preflight.py
+      - name: Check gallery and Finder, lint, compile release and Android test sources
+        run: |
+          ./gradlew --no-daemon --dependency-verification strict --max-workers=2 --console=plain --continue \
+            :core:test :androidApp:testDebugUnitTest :androidApp:lintDebug \
+            :androidApp:compileReleaseKotlin :androidApp:compileDebugAndroidTestKotlin
+      - name: Check test reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for folder in ['core/build/test-results/test','androidApp/build/test-results/testDebugUnitTest']:
+              tests = [case for report in Path(folder).glob('TEST-*.xml')
+                       for case in ET.parse(report).iter('testcase')]
+              assert tests and not any(c.find('failure') is not None or c.find('error') is not None for c in tests)
+              passed = [t for t in tests if t.find('skipped') is None]
+              print(folder, len(passed), 'passed,', len(tests)-len(passed), 'skipped')
+              if folder.startswith('androidApp'):
+                  assert sum(c.get('classname','').endswith('.FinderReviewTest') for c in passed) == 4
+                  assert sum(c.get('classname','').endswith('.PreviewInteractionTest') for c in passed) == 5
+          PY

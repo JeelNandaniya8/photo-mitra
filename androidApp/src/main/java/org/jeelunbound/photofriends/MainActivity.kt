@@ -36,20 +36,12 @@ class MainActivity : PhotoScreen() {
     private var scrollState = GalleryScrollState()
     private var renderedSample = false
     private var connected: ConnectedInboxSource? = null
+    private var resumed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         densityStep = savedInstanceState?.getInt("density") ?: 0
         devicePage = savedInstanceState?.getInt("library_page") ?: 0
-        if (Build.VERSION.SDK_INT >= 31 && savedInstanceState == null) {
-            splashScreen.setOnExitAnimationListener { splash ->
-                if (!android.animation.ValueAnimator.areAnimatorsEnabled()) splash.remove()
-                else {
-                    splash.iconView?.animate()?.scaleX(.82f)?.scaleY(.82f)?.setDuration(155)?.start()
-                    splash.animate().alpha(0f).setDuration(165).withEndAction { splash.remove() }.start()
-                }
-            }
-        }
         if (intent.getBooleanExtra("connected_photo_inbox", false)) connected = LocalConnectedInbox.source(this)
         sample = savedInstanceState?.getBoolean("sample") ?: intent.getBooleanExtra("show_sample", false)
         people = savedInstanceState?.getBoolean("people") ?: (connected != null || (!sample && getPreferences(MODE_PRIVATE).getBoolean("has-local-friends", false)))
@@ -91,7 +83,7 @@ class MainActivity : PhotoScreen() {
                 render()
             }
         })
-        if(lastTab != current) stage.appear()
+        if (lastTab != null && lastTab != current) stage.appear(5, 180)
         lastTab = current
         toolbar.visibility = if (compact && (people || sample || photoAccess())) View.GONE else View.VISIBLE
         if (people) { renderPeople(); if(compact) toolbar.visibility=View.GONE; return }
@@ -143,11 +135,12 @@ class MainActivity : PhotoScreen() {
         val empty = formColumn()
         val first = !getPreferences(MODE_PRIVATE).getBoolean("photo-permission-requested", false)
         if (first) {
-            empty.addView(prints(compact=compact))
+            val config = resources.configuration
+            empty.addView(prints(compact = compact || config.screenHeightDp < 680 || config.fontScale > 1.25f))
             empty.addView(welcomeTitle(), block(this, 14))
             empty.addView(text(getString(R.string.welcome_body), 17f, color = R.color.secondary), block(this, 12))
         } else {
-            empty.addView(prints(compact=true))
+            empty.addView(emblem(Mark.PHOTOS))
             empty.addView(pageTitle(getString(R.string.access_intro), 30f), block(this, 20))
         }
         val description = if (Build.VERSION.SDK_INT >= 34) R.string.access_description else R.string.access_description_library
@@ -234,9 +227,21 @@ class MainActivity : PhotoScreen() {
             requestPermissions(permissions, 1)
         }
     }
-    override fun onResume() { super.onResume(); if (ready) render() }
-    override fun onPause() { releaseInbox(); super.onPause() }
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); if (requestCode == 1) render() }
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        // Only bundled samples can survive a return without an access refresh.
+        val reuseSamples = sample && renderedSample && !people && lastTab == Mark.PHOTOS &&
+            gallery != null && photoFocusOnReturn == null
+        if (ready && !reuseSamples) render()
+    }
+
+    override fun onPause() { resumed = false; releaseInbox(); super.onPause() }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1 && resumed) render()
+    }
     private fun rememberScroll() {
         gallery?.let { densityStep=it.densityStep;scrollState = scrollState.remember(renderedSample, it.scrollY) }
     }
