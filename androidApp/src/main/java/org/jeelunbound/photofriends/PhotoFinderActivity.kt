@@ -185,7 +185,10 @@ class PhotoFinderActivity : PhotoScreen() {
             require(uris.all { it.scheme == "content" })
             when (requestCode) {
                 1 -> openAlbum(docs.folder(uris.single()),"Folder and subfolders")
-                2 -> openAlbum(docs.photos(uris),"${uris.distinct().size} chosen photos")
+                2 -> {
+                    val photos = docs.photos(uris)
+                    openAlbum(photos, if (photos.total == 1) "1 chosen photo" else "${photos.total} chosen photos")
+                }
                 3 -> openAlbum(ZipPhotos({docs.open(uris.single())},docs.control,uris.single()) { docs.requireGrant(uris.single()) },"ZIP archive")
                 5 -> guest(docs.file(uris.single()))
             }
@@ -205,7 +208,7 @@ class PhotoFinderActivity : PhotoScreen() {
         scope = access
         chosen.clear()
         screen(true,::home)
-        note("Checking available references…")
+        note("Checking who you can search for…")
         val token = control
         worker.execute {
             val people = runCatching { access.people() }.getOrNull()
@@ -318,8 +321,10 @@ class PhotoFinderActivity : PhotoScreen() {
             { underPressure(applicationContext) },
             { OpenCvFaceAnalyzer.get(applicationContext).analyze(it).map { face -> face.embedding } },
             { key,image ->
-            val scale = minOf(1.0, 300.0 / maxOf(image.width,image.height))
-                val small = Bitmap.createScaledBitmap(image,maxOf(1,(scale*image.width).toInt()),maxOf(1,(scale*image.height).toInt()),true)
+                val scale = minOf(1.0, 300.0 / maxOf(image.width,image.height))
+                val small = if (scale == 1.0) image else Bitmap.createScaledBitmap(
+                    image, maxOf(1, (scale * image.width).toInt()), maxOf(1, (scale * image.height).toInt()), true
+                )
                 if (!token.cancelled) {
                     thumbnails.put(key, if (small===image) image.copy(Bitmap.Config.ARGB_8888,false) else small)
                     if (token.cancelled) thumbnails.remove(key)

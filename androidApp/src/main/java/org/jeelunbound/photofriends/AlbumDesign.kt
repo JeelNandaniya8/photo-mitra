@@ -133,7 +133,7 @@ internal fun Context.albumDock(current: Mark, previous: Mark?, move: (Mark) -> U
                     if(previous!=null && previous!=current && ValueAnimator.areAnimatorsEnabled()) highlight.post {
                         highlight.translationX=(marks.indexOf(previous)-i)*highlight.width.toFloat()*
                             (if (layoutDirection==View.LAYOUT_DIRECTION_RTL) -1 else 1)
-                    highlight.animate().translationX(0f).setDuration(190).setInterpolator(settle).start()
+                        highlight.animate().translationX(0f).setDuration(190).setInterpolator(settle).start()
                     }
                 }
                 val color = if(active) R.color.dock else R.color.viewer_ink

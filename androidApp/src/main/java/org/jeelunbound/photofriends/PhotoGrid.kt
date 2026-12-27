@@ -45,6 +45,8 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
     @Volatile private var generation = 0
     private class Tile(val grid: ViewGroup, val image: ImageView, val photo: GalleryPhoto) {
         var loading = false
+        var decodedEdge = 0
+        val targetEdge get() = maxOf(image.width, image.height).coerceIn(160, 820)
     }
     private val tiles = ArrayList<Tile>(60)
     private var signal = android.os.CancellationSignal()
@@ -80,18 +82,22 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
     // Leave at most one request waiting behind the running decode on the serial worker.
     private fun fillWindow() {
         if (height == 0 || !isAttachedToWindow || worker.isShutdown) return
-        var visible: Tile? = null
         var near: Tile? = null
         for (tile in tiles) {
             val band = window(tile)
-            if (band == GalleryWindow.OUTSIDE && tile.image.drawable != null) tile.image.setImageDrawable(null)
-            if (tile.loading || tile.image.drawable != null) continue
-            if (band == GalleryWindow.VISIBLE) {
-                if (visible == null) visible = tile
-                else if (pending == 0) { enqueue(visible); visible = tile }
-            } else if (band == GalleryWindow.NEAR && near == null) near = tile
+            if (band == GalleryWindow.OUTSIDE) {
+                if (tile.image.drawable != null) tile.image.setImageDrawable(null)
+                continue
+            }
+            if (tile.loading || pending >= 2) continue
+            // On pinch-to-enlarge, keep the current photo visible until the sharper one arrives.
+            val enlarge = tile.photo.sample == null && band == GalleryWindow.VISIBLE &&
+                tile.targetEdge > tile.decodedEdge * 1.35f
+            if (tile.image.drawable != null && !enlarge) continue
+            if (band == GalleryWindow.VISIBLE) enqueue(tile)
+            else if (band == GalleryWindow.NEAR && near == null) near = tile
         }
-        if (pending < 2) (visible ?: near)?.let(::enqueue)
+        if (pending < 2) near?.let(::enqueue)
     }
 
     private fun enqueue(tile: Tile) {
@@ -100,7 +106,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
         val request = generation
         val cancel = signal
         val photo = tile.photo
-        val edge = maxOf(tile.image.width, tile.image.height).coerceIn(160, 820)
+        val edge = tile.targetEdge
         worker.execute {
             val bitmap = try {
                 when {
@@ -121,6 +127,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                     return@runOnUiThread
                 }
                 if (window(tile) != GalleryWindow.OUTSIDE) {
+                    tile.decodedEdge = edge
                     if (bitmap != null) tile.image.setImageBitmap(bitmap)
                     else tile.image.setImageResource(android.R.drawable.ic_dialog_alert)
                 }
@@ -227,7 +234,6 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                         if(!sample) onPage(page)
                         fun jump(index:Int) {
                             page=index
-                            body.removeAllViews()
                             load(false,0)
                         }
                         if(!sample && page>0) body.addView(owner.button("Newer photos",false){jump(page-1)},block(owner))

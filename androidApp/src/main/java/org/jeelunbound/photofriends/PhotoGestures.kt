@@ -91,12 +91,12 @@ internal class PhotoGestures(
             else {
                 val dx=e2.x-downX
                 val dy=e2.y-downY
-                    if (drag == null) drag = PhotoDrag.start(dx, dy)
-                    if (drag == PhotoDrag.PAGE) set(1f,dx*.8f,0f,false)
-                    else {
-                        val pull = dy.coerceAtLeast(0f)
-                        set(1f - .15f * (pull / surface.height.coerceAtLeast(1)).coerceAtMost(1f), 0f, pull * .78f, false)
-                    }
+                if (drag == null) drag = PhotoDrag.start(dx, dy)
+                if (drag == PhotoDrag.PAGE) set(1f,dx*.8f,0f,false)
+                else {
+                    val pull = dy.coerceAtLeast(0f)
+                    set(1f - .15f * (pull / surface.height.coerceAtLeast(1)).coerceAtMost(1f), 0f, pull * .78f, false)
+                }
             }
             return true
         }

@@ -134,7 +134,8 @@ internal class FriendPhotoScreen(
         val heading = LinearLayout(owner).apply { gravity = Gravity.CENTER_VERTICAL }
         heading.addView(owner.icon(Mark.BACK, owner.getString(R.string.reference_back), action = onBack),
             LayoutParams(owner.px(48), owner.px(48)).apply { marginEnd=owner.px(8) })
-        val withInitial = resources.configuration.fontScale < 1.5f
+        val panelWidth = resources.configuration.screenWidthDp * if (wide) .4f else 1f
+        val withInitial = panelWidth >= 320 && resources.configuration.fontScale < 1.5f
         if (withInitial) heading.addView(owner.friendInitial(friendName, 64))
         heading.addView(column(owner).apply {
             addView(owner.pageTitle(friendName, 30f).apply {
@@ -150,7 +151,14 @@ internal class FriendPhotoScreen(
         controls.addView(detail.apply { setPadding(0, 0, 0, owner.px(2)) }, block(owner, 8))
         controls.addView(choose, block(owner))
         controls.addView(retry, block(owner))
-        val dock = column(owner).apply {
+        // Keep actions reachable without letting wrapped labels squeeze out the photo grid.
+        val dock = object : ScrollView(owner) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                // In portrait LinearLayout has already deducted the header's height.
+                val limit = (MeasureSpec.getSize(heightMeasureSpec) * (if (wide) .52f else .62f)).toInt()
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+            }
+        }.apply {
             background = owner.fill(R.color.surface)
             elevation=owner.px(3).toFloat()
             addView(column(owner).apply {
@@ -159,13 +167,13 @@ internal class FriendPhotoScreen(
                 addView(shareHint, block(owner))
                 addView(send, block(owner, 6))
                 addView(undo, block(owner))
-            }, block(owner))
+            }, FrameLayout.LayoutParams(-1, -2))
         }
         val controlsScroll = object : ScrollView(owner) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 if (wide) { super.onMeasure(widthMeasureSpec, heightMeasureSpec); return }
                 // Allow large text or long recovery messages to scroll without pushing all photos away.
-                val limit = (MeasureSpec.getSize(heightMeasureSpec) * 0.55f).toInt()
+                val limit = (MeasureSpec.getSize(heightMeasureSpec) * 0.42f).toInt()
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
             }
         }.apply { addView(controls) }
@@ -186,6 +194,14 @@ internal class FriendPhotoScreen(
 
     fun showLoading(message: String = owner.getString(R.string.friend_searching)) = status(message, false)
     fun showError(message: String) = status(message, true)
+
+    private var scanNote: String? = null
+
+    fun updateScanProgress(message: String) {
+        if (busy) return
+        if (suggested.isEmpty() && uncertain.isEmpty()) summary.text = message
+        else detail.text = scanNote?.let { "$message\n$it" } ?: message
+    }
 
     fun showOperationProgress(message: String) {
         busy = true
@@ -238,6 +254,7 @@ internal class FriendPhotoScreen(
         progress.visibility = if (scanningMessage == null) GONE else VISIBLE
         summary.text = if (pendingCount == 0) owner.getString(R.string.friend_no_pending)
             else resources.getQuantityString(R.plurals.friend_pending_count, pendingCount, pendingCount)
+        scanNote = notice
         detail.text = listOfNotNull(scanningMessage, notice).joinToString("\n")
         detail.visibility = if (detail.text.isBlank()) GONE else VISIBLE
         send.visibility = if (pendingCount == 0) GONE else VISIBLE

@@ -228,8 +228,8 @@ class PhotoViewerActivity : PhotoScreen() {
                 runOnUiThread {
                     if (current(ticket)) {
                         if (!connectedCurrent()) { showUnavailable(R.string.friend_preview_unavailable); return@runOnUiThread }
-                    stopLoading()
-                    image.setImageBitmap(existing)
+                        stopLoading()
+                        image.setImageBitmap(existing)
                         showDetectionHint()
                         faceAction.isEnabled = true
                     }

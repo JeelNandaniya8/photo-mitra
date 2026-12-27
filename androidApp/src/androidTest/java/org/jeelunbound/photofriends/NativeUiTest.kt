@@ -22,6 +22,27 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NativeUiTest {
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    @Test fun finderPresentsNamedAlbumActionsWithoutOpeningAPicker() {
+        ActivityScenario.launch(PhotoFinderActivity::class.java).use { scenario ->
+            val labels = listOf("Choose a folder", "Select photos", "Open ZIP archive", "Google Drive")
+            assertTrue(device.wait(Until.hasObject(By.descStartsWith(labels.first())), 5000))
+            scenario.onActivity { activity ->
+                val found = mutableListOf<String>()
+                fun inspect(view: View) {
+                    val label = view.contentDescription?.toString()?.substringBefore(",")
+                    if (label != null && label in labels) {
+                        assertTrue(label, view.isClickable && view.isFocusable && view.isEnabled)
+                        assertTrue(label, view.height >= activity.px(48))
+                        found.add(label)
+                    }
+                    if (view is ViewGroup) for (i in 0 until view.childCount) inspect(view.getChildAt(i))
+                }
+                inspect(activity.window.decorView)
+                assertEquals(labels, found)
+            }
+        }
+    }
+
     @Test fun finderReturnsToPeopleAndPhotoPagesDismissToTheirGrid() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val intent=Intent(context,MainActivity::class.java).putExtra("show_sample",true)
