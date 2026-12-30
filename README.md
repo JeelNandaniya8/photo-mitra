@@ -1,9 +1,9 @@
 # Photo Mitra
 
-[![Download for Android](https://img.shields.io/badge/Download%20for%20Android-238636?style=for-the-badge)](https://github.com/JeelNandaniya8/photo-mitra/releases/download/v0.1-preview.3/PhotoMitra-0.1-preview.3-arm64.apk)
+[![Download for Android](https://img.shields.io/badge/Download%20for%20Android-238636?style=for-the-badge)](https://github.com/JeelNandaniya8/photo-mitra/releases/download/v0.1-preview.6/PhotoMitra-0.1-preview.6-arm64.apk)
 
-**Android Preview 3 · Offline test build · Android 10+ (ARM64) · 91 MB**  
-No GitHub sign-in is required. [Release notes and SHA-256](https://github.com/JeelNandaniya8/photo-mitra/releases/tag/v0.1-preview.3)
+**Android Preview 6 · Offline test build · Android 10+ (ARM64) · ~89 MB**  
+No GitHub sign-in is required. [Release notes and SHA-256](https://github.com/JeelNandaniya8/photo-mitra/releases/tag/v0.1-preview.6)
 
 **Find the photos your friends are in. Choose which ones to share.**
 
