@@ -115,7 +115,7 @@ class SignupActivity : PhotoScreen() {
             Page.EMAIL,Page.VERIFY_EMAIL -> Mark.EMAIL
             else -> Mark.PHONE
         }))
-        content.addView(pageTitle(getString(title), 32f), block(this,if(page==Page.METHODS) 20 else 0))
+        content.addView(pageTitle(getString(title), 32f), block(this,0))
         content.appear(8,180)
         val body = when (page) {
             Page.METHODS -> R.string.signup_intro

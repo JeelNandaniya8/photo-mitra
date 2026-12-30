@@ -39,6 +39,7 @@ internal class FriendPhotoScreen(
     onRetry: () -> Unit,
     private val onUndo: () -> Unit,
     startInReview: Boolean,
+    displayImage: Int? = null,
 ) : LinearLayout(owner) {
     private val worker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>())
     private var disposed = false
@@ -73,7 +74,7 @@ internal class FriendPhotoScreen(
         .apply { id = R.id.friend_photo_suggestions }
     private val reviewTab = owner.button("", false) { showReview(true) }.apply { id = R.id.friend_photo_review }
     private val tabs = LinearLayout(owner).apply {
-        background=owner.fill(R.color.outline,21)
+        background=owner.fill(R.color.surface,ControlRadius)
         setPadding(owner.px(4),owner.px(4),owner.px(4),owner.px(4))
         listOf(suggestedTab, reviewTab).forEach { tab ->
             tab.textSize = 14f
@@ -85,7 +86,7 @@ internal class FriendPhotoScreen(
     private val send = owner.button("") {
         if (selected.isNotEmpty()) onSend((suggested + uncertain).filter { it in selected })
     }.apply { id = R.id.friend_photo_send }
-    private val shareHint = owner.text(owner.getString(R.string.friend_share_where), 12f, color = R.color.secondary).apply {
+    private val shareHint = owner.text(owner.getString(R.string.friend_share_where), 14f, color = R.color.secondary).apply {
         gravity = Gravity.CENTER
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
     }
@@ -111,12 +112,12 @@ internal class FriendPhotoScreen(
     private val grid = GridView(owner).apply {
         id = R.id.friend_photo_grid
         clipToPadding = false
-        setPadding(owner.px(16), owner.px(4), owner.px(16), owner.px(16))
+        setPadding(0, owner.px(4), 0, owner.px(16))
         columnWidth = owner.px(140)
         numColumns = GridView.AUTO_FIT
         stretchMode = GridView.STRETCH_COLUMN_WIDTH
-        horizontalSpacing = owner.px(8)
-        verticalSpacing = owner.px(8)
+        horizontalSpacing = owner.px(PrintGap)
+        verticalSpacing = owner.px(PrintGap)
         descendantFocusability = FOCUS_AFTER_DESCENDANTS
         setRecyclerListener { (it as? Tile)?.unbind() }
         adapter = tiles
@@ -134,10 +135,11 @@ internal class FriendPhotoScreen(
         val heading = LinearLayout(owner).apply { gravity = Gravity.CENTER_VERTICAL }
         heading.addView(owner.icon(Mark.BACK, owner.getString(R.string.reference_back), action = onBack),
             LayoutParams(owner.px(48), owner.px(48)).apply { marginEnd=owner.px(8) })
-        val withInitial = resources.configuration.fontScale < 1.5f
-        if (withInitial) heading.addView(owner.friendInitial(friendName, 64))
+        val panelWidth = resources.configuration.screenWidthDp * if (wide) .4f else 1f
+        val withInitial = panelWidth >= 320 && resources.configuration.fontScale < 1.5f
+        if (withInitial) heading.addView(owner.identityPortrait(friendName,displayImage,64))
         heading.addView(column(owner).apply {
-            addView(owner.pageTitle(friendName, 30f).apply {
+            addView(owner.pageTitle(friendName, if(friendName.length>18) 23f else 30f).apply {
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
             }, block(owner))
@@ -150,7 +152,14 @@ internal class FriendPhotoScreen(
         controls.addView(detail.apply { setPadding(0, 0, 0, owner.px(2)) }, block(owner, 8))
         controls.addView(choose, block(owner))
         controls.addView(retry, block(owner))
-        val dock = column(owner).apply {
+        // Keep actions reachable without letting wrapped labels squeeze out the photo grid.
+        val dock = object : ScrollView(owner) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                // In portrait LinearLayout has already deducted the header's height.
+                val limit = (MeasureSpec.getSize(heightMeasureSpec) * (if (wide) .52f else .62f)).toInt()
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+            }
+        }.apply {
             background = owner.fill(R.color.surface)
             elevation=owner.px(3).toFloat()
             addView(column(owner).apply {
@@ -159,13 +168,13 @@ internal class FriendPhotoScreen(
                 addView(shareHint, block(owner))
                 addView(send, block(owner, 6))
                 addView(undo, block(owner))
-            }, block(owner))
+            }, FrameLayout.LayoutParams(-1, -2))
         }
         val controlsScroll = object : ScrollView(owner) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 if (wide) { super.onMeasure(widthMeasureSpec, heightMeasureSpec); return }
                 // Allow large text or long recovery messages to scroll without pushing all photos away.
-                val limit = (MeasureSpec.getSize(heightMeasureSpec) * 0.55f).toInt()
+                val limit = (MeasureSpec.getSize(heightMeasureSpec) * 0.42f).toInt()
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
             }
         }.apply { addView(controls) }
@@ -186,6 +195,14 @@ internal class FriendPhotoScreen(
 
     fun showLoading(message: String = owner.getString(R.string.friend_searching)) = status(message, false)
     fun showError(message: String) = status(message, true)
+
+    private var scanNote: String? = null
+
+    fun updateScanProgress(message: String) {
+        if (busy) return
+        if (suggested.isEmpty() && uncertain.isEmpty()) summary.text = message
+        else detail.text = scanNote?.let { "$message\n$it" } ?: message
+    }
 
     fun showOperationProgress(message: String) {
         busy = true
@@ -238,6 +255,7 @@ internal class FriendPhotoScreen(
         progress.visibility = if (scanningMessage == null) GONE else VISIBLE
         summary.text = if (pendingCount == 0) owner.getString(R.string.friend_no_pending)
             else resources.getQuantityString(R.plurals.friend_pending_count, pendingCount, pendingCount)
+        scanNote = notice
         detail.text = listOfNotNull(scanningMessage, notice).joinToString("\n")
         detail.visibility = if (detail.text.isBlank()) GONE else VISIBLE
         send.visibility = if (pendingCount == 0) GONE else VISIBLE
@@ -267,8 +285,8 @@ internal class FriendPhotoScreen(
         suggestedTab.isSelected = !reviewMode && !inspectingSelection
         reviewTab.isSelected = reviewMode && !inspectingSelection
         listOf(suggestedTab,reviewTab).forEach {
-            it.background=owner.pressable(if(it.isSelected) R.color.surface else null,18)
-            it.setTextColor(owner.getColor(if(it.isSelected) R.color.accent else R.color.ink))
+            it.background=owner.pressable(if(it.isSelected) R.color.accent else null,ControlRadius)
+            it.setTextColor(owner.getColor(if(it.isSelected) R.color.canvas else R.color.ink))
         }
         reviewHelp.setText(when {
             inspectingSelection -> R.string.friend_inspect_help
@@ -338,8 +356,6 @@ internal class FriendPhotoScreen(
         undo.isEnabled = !busy
         retry.isEnabled = !busy
         send.isEnabled = !busy && selected.isNotEmpty()
-        send.background = if (send.isEnabled) owner.pressable(R.color.accent,19) else owner.fill(R.color.tint, 19)
-        send.setTextColor(owner.getColor(if (send.isEnabled) R.color.canvas else R.color.secondary))
         for (index in 0 until grid.childCount) (grid.getChildAt(index) as? Tile)?.updateCheck()
     }
 
@@ -357,7 +373,7 @@ internal class FriendPhotoScreen(
             isSaveEnabled = false
             setPadding(0, 0, 0, 0)
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = owner.fill(R.color.tint, 8)
+            background = owner.fill(R.color.surface)
             foreground = owner.pressable(radius = 8)
             clipToOutline = true
         }
@@ -370,6 +386,7 @@ internal class FriendPhotoScreen(
             background = owner.pressable(radius = 24)
         }
         private var bound: PhotoRevision? = null
+        private var pictureChecked: Boolean? = null
         private var signal: CancellationSignal? = null
         private var task: Runnable? = null
 
@@ -402,10 +419,17 @@ internal class FriendPhotoScreen(
 
         fun updateCheck() {
             check.isChecked = bound in selected
-            val scale=if(check.isChecked) .955f else 1f
-            picture.animate().cancel()
-            if(picture.drawable==null) { picture.scaleX=scale;picture.scaleY=scale }
-            else picture.animate().scaleX(scale).scaleY(scale).setDuration(155).setInterpolator(settle).start()
+            if (pictureChecked != check.isChecked) {
+                val scale = if (check.isChecked) .955f else 1f
+                picture.animate().cancel()
+                if (pictureChecked == null || picture.drawable == null || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    picture.scaleX = scale
+                    picture.scaleY = scale
+                } else {
+                    picture.animate().scaleX(scale).scaleY(scale).setDuration(StateMotion).setInterpolator(settle).start()
+                }
+                pictureChecked = check.isChecked
+            }
             check.isEnabled = !busy
             picture.isEnabled = !busy
         }
@@ -453,8 +477,12 @@ internal class FriendPhotoScreen(
             signal = null
             task = null
             bound = null
+            pictureChecked = null
+            picture.animate().cancel()
+            check.animate().cancel()
+            check.scaleX = 1f
+            check.scaleY = 1f
             picture.setImageDrawable(null)
-            picture.background = owner.fill(R.color.tint, 4)
         }
     }
 

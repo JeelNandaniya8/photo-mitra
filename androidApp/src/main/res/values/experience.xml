@@ -1,7 +1,7 @@
 <resources>
-    <string name="welcome_title">Find the photos\nthat feel like us.</string>
-    <string name="welcome_body">Find yourself in thousands of photos, or look for friends who agree. Matching stays on this phone. You choose what to share.</string>
-    <string name="people_ready_group">Photos to review</string>
+    <string name="welcome_title">You were\nthere, too.</string>
+    <string name="people_ready_group">Suggested photos</string>
+    <string name="people_uncertain_group">Only uncertain matches</string>
     <string name="account_edit_name">Edit display name</string>
     <plurals name="people_uncertain_count">
         <item quantity="one">%d uncertain photo</item>
@@ -30,4 +30,11 @@
     <string name="account_service_unavailable">Account sign-in is unavailable in this version.</string>
     <item name="account_action" type="id" />
     <string name="viewer_index">%1$d/%2$d</string>
+    <string name="welcome_find">Find my photos →</string>
+    <string name="welcome_browse">Browse gallery</string>
+    <item name="preview_zoom" type="id" />
+    <string name="preview_magnify">Zoom in</string>
+    <string name="preview_reset">Fit photo to screen</string>
+    <string name="welcome_people">Open People</string>
+    <string name="empty_access_hint">Take a photo or use Manage access to choose which photos appear here.</string>
 </resources>

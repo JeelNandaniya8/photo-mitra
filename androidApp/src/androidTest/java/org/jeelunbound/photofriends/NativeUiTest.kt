@@ -22,6 +22,27 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NativeUiTest {
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    @Test fun finderPresentsNamedAlbumActionsWithoutOpeningAPicker() {
+        ActivityScenario.launch(PhotoFinderActivity::class.java).use { scenario ->
+            val labels = listOf("Choose a folder", "Select photos", "Open ZIP archive", "Google Drive")
+            assertTrue(device.wait(Until.hasObject(By.descStartsWith(labels.first())), 5000))
+            scenario.onActivity { activity ->
+                val found = mutableListOf<String>()
+                fun inspect(view: View) {
+                    val label = view.contentDescription?.toString()?.substringBefore(",")
+                    if (label != null && label in labels) {
+                        assertTrue(label, view.isClickable && view.isFocusable && view.isEnabled)
+                        assertTrue(label, view.height >= activity.px(48))
+                        found.add(label)
+                    }
+                    if (view is ViewGroup) for (i in 0 until view.childCount) inspect(view.getChildAt(i))
+                }
+                inspect(activity.window.decorView)
+                assertEquals(labels, found)
+            }
+        }
+    }
+
     @Test fun finderReturnsToPeopleAndPhotoPagesDismissToTheirGrid() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val intent=Intent(context,MainActivity::class.java).putExtra("show_sample",true)
@@ -82,7 +103,7 @@ class NativeUiTest {
             assertTrue(device.hasObject(By.textContains("Production reference sync is currently off.")))
             device.pressBack()
             assertTrue(device.wait(Until.gone(By.text("Your photos stay yours.")), 5000))
-            tap(scenario, R.id.people_tab)
+            tap(scenario, R.id.welcome_people_action)
             assertTrue(device.wait(Until.hasObject(By.text("Connect a friend")), 5000))
             assertTrue(device.hasObject(By.textContains("Connect with a friend")))
             tap(scenario, R.id.photos_tab)
@@ -160,6 +181,15 @@ class NativeUiTest {
                 assertTrue(device.wait(Condition<UiDevice, Boolean> { node(photo)?.isAccessibilityFocused == true }, 5000))
                 assertTrue(tile.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 assertTrue(await(faces).performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
+                val preview = context.getString(R.string.photo_preview)
+                fun zoom(label: Int) {
+                    val image = await(preview)
+                    assertTrue(image.actionList.any { it.id == R.id.preview_zoom && it.label == context.getString(label) })
+                    assertTrue(image.performAction(R.id.preview_zoom))
+                    device.waitForIdle()
+                }
+                zoom(R.string.preview_magnify)
+                zoom(R.string.preview_reset)
                 val closeAction = await(close)
                 assertTrue(closeAction.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
                 assertTrue(closeAction.performAction(AccessibilityNodeInfo.ACTION_CLICK))

@@ -29,8 +29,8 @@
     <string name="close_preview">Close preview</string>
     <string name="preview_failed">This photo is no longer accessible.</string>
     <plurals name="photo_count">
-        <item quantity="one">%1$d photo on this page</item>
-        <item quantity="other">%1$d photos on this page</item>
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
     </plurals>
     <string name="permission_title">Let this phone find photos</string>
     <string name="permission_body">Choose selected photos or your whole library. Photo Mitra checks only the photos you allow. You can change access in Android settings.</string>
@@ -43,7 +43,7 @@
     <string name="sample_credits_body">Sample photos: Macarena Ollarzú, Laura Lezman, Aleksey Rusov, Rafael Peier and Minh (@minhh11hh), via Unsplash.\n\nUsed under the Unsplash Licence. unsplash.com/license\n\nThese sample images are separate from your library. They are not face-matching results.</string>
     <string name="share_photos">Share photos</string>
     <string name="find_faces">Find faces</string>
-    <string name="detection_hint">On this phone · no identity recognition</string>
+    <string name="detection_hint">Locates faces without identifying people.</string>
     <string name="face_check_running">Checking faces on this phone…</string>
     <string name="face_check_none">No faces detected</string>
     <string name="face_check_failed">This face check could not finish. Try another photo.</string>

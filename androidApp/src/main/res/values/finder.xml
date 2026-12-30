@@ -1,7 +1,7 @@
 <resources>
     <string name="finder_title">Photo Finder</string>
     <string name="finder_short">Finder</string>
-    <string name="finder_intro">Find yourself or friends in an album. Search with permission, on this device.</string>
+    <string name="finder_intro">Start with an album. Then choose who to find, with their permission.</string>
     <string name="finder_consent">I have permission to search this album for everyone selected.</string>
     <string name="finder_temp">For the person joining this search</string>
     <string name="finder_temp_notice">I agree to use my portrait to find me in this album. My face reference stays in memory for this search. Cancel to withdraw. Saved or shared copies may remain with others.</string>
@@ -18,7 +18,7 @@
     <string name="finder_selected">Selected (%1$d)</string>
     <string name="finder_clear_shown">Clear this view</string>
     <string name="finder_clear_all">Clear all</string>
-    <string name="finder_nothing_selected">No photos selected. Choose photos in All or a person’s tab.</string>
+    <string name="finder_nothing_selected">No photos selected. Tap a photo in All to preview it, then choose Select photo.</string>
     <plurals name="finder_outside_view">
         <item quantity="one">%1$d selected photo is outside this view. Review your selection before continuing.</item>
         <item quantity="other">%1$d selected photos are outside this view. Review your selection before continuing.</item>

@@ -19,6 +19,8 @@ import org.jeelunbound.photofriends.gallery.AndroidGalleryMatcher
 /** Photos are the primary destination. Sample assets never represent user or friend data. */
 class MainActivity : PhotoScreen() {
     private lateinit var stage: LinearLayout
+    private lateinit var contentRoot: FrameLayout
+    private lateinit var cover: FrameLayout
     private lateinit var toolbar: LinearLayout
     private lateinit var navigation: LinearLayout
     private var lastTab: Mark? = null
@@ -36,20 +38,12 @@ class MainActivity : PhotoScreen() {
     private var scrollState = GalleryScrollState()
     private var renderedSample = false
     private var connected: ConnectedInboxSource? = null
+    private var resumed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         densityStep = savedInstanceState?.getInt("density") ?: 0
         devicePage = savedInstanceState?.getInt("library_page") ?: 0
-        if (Build.VERSION.SDK_INT >= 31 && savedInstanceState == null) {
-            splashScreen.setOnExitAnimationListener { splash ->
-                if (!android.animation.ValueAnimator.areAnimatorsEnabled()) splash.remove()
-                else {
-                    splash.iconView?.animate()?.scaleX(.82f)?.scaleY(.82f)?.setDuration(155)?.start()
-                    splash.animate().alpha(0f).setDuration(165).withEndAction { splash.remove() }.start()
-                }
-            }
-        }
         if (intent.getBooleanExtra("connected_photo_inbox", false)) connected = LocalConnectedInbox.source(this)
         sample = savedInstanceState?.getBoolean("sample") ?: intent.getBooleanExtra("show_sample", false)
         people = savedInstanceState?.getBoolean("people") ?: (connected != null || (!sample && getPreferences(MODE_PRIVATE).getBoolean("has-local-friends", false)))
@@ -58,11 +52,10 @@ class MainActivity : PhotoScreen() {
         val root = FrameLayout(this)
         val layout = column(this)
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(22), 0, px(12), 0); minimumHeight = px(56) }
-        bar.addView(wordmark(),LinearLayout.LayoutParams(0,-2,1f))
-        if (connected == null) bar.addView(icon(Mark.ACCOUNT, getString(R.string.account_settings)) {
-            startActivity(Intent(this, SignupActivity::class.java))
-        }.apply { id = R.id.account_action })
-        bar.addView(icon(Mark.PRIVACY, getString(R.string.privacy)) { showPrivacy() }.apply { id = R.id.privacy_action })
+        bar.addView(FrameLayout(this), LinearLayout.LayoutParams(0,-2,1f))
+        if (connected != null) bar.addView(icon(Mark.PRIVACY,getString(R.string.privacy)) {
+            showPrivacy()
+        }.apply { id=R.id.privacy_action })
         toolbar = bar
         layout.addView(bar)
         stage = column(this)
@@ -70,8 +63,15 @@ class MainActivity : PhotoScreen() {
         navigation = column(this)
         layout.addView(navigation)
         root.addView(layout)
-        install(root)
+        contentRoot = root
+        cover = FrameLayout(this)
+        install(root,underlay=cover)
         ready = true
+    }
+
+    private fun openFinder() {
+        lastTab = Mark.FINDER
+        startActivityForResult(Intent(this,PhotoFinderActivity::class.java).putExtra("fromPeople",people),OPEN_FINDER)
     }
 
     private fun render() {
@@ -84,42 +84,70 @@ class MainActivity : PhotoScreen() {
         val current = if(people) Mark.PEOPLE else Mark.PHOTOS
         if (connected == null) navigation.addView(albumDock(current,lastTab) { mark ->
             if(mark == Mark.FINDER) {
-                lastTab = Mark.FINDER
-                startActivityForResult(Intent(this,PhotoFinderActivity::class.java).putExtra("fromPeople",people),OPEN_FINDER)
+                openFinder()
             } else {
                 people = mark==Mark.PEOPLE
                 render()
             }
         })
-        if(lastTab != current) stage.appear()
+        if (lastTab != null && lastTab != current) stage.appear(5, 180)
         lastTab = current
-        toolbar.visibility = if (compact && (people || sample || photoAccess())) View.GONE else View.VISIBLE
-        if (people) { renderPeople(); if(compact) toolbar.visibility=View.GONE; return }
-        if (!sample && !photoAccess()) { renderPermission(); return }
-        val heading = column(this).apply { setPadding(px(20), 0, px(14), px(2)) }
-        val stacked = resources.configuration.fontScale >= 1.5f && resources.configuration.screenWidthDp < 450
-        val titleRow = LinearLayout(this).apply {
-            gravity = if (stacked) Gravity.START else Gravity.CENTER_VERTICAL
-            orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        val welcome = !people && !sample && !photoAccess()
+        val first = welcome && !getPreferences(MODE_PRIVATE).getBoolean("photo-permission-requested", false)
+        navigation.visibility = if (first) View.GONE else View.VISIBLE
+        toolbar.visibility = if (compact && !welcome) View.GONE else View.VISIBLE
+        val title = toolbar.getChildAt(0) as FrameLayout
+        title.removeAllViews()
+        immersiveCover(contentRoot,first)
+        if (!first) cover.removeAllViews()
+        if (connected == null) {
+            toolbar.removeViews(1,toolbar.childCount-1)
+            val tint = if (first) R.color.viewer_ink else R.color.ink
+            toolbar.addView(icon(Mark.ACCOUNT,getString(R.string.account_settings),tint) {
+                startActivity(Intent(this,SignupActivity::class.java))
+            }.apply { id=R.id.account_action })
+            toolbar.addView(icon(Mark.PRIVACY,getString(R.string.privacy),tint) { showPrivacy() }
+                .apply { id=R.id.privacy_action })
         }
-        titleRow.addView(pageTitle(getString(R.string.photos_tab), if (compact) 24f else 34f), LinearLayout.LayoutParams(if (stacked) -1 else 0, -2, if (stacked) 0f else 1f))
+        if (welcome) {
+            if (first) {
+                if (cover.childCount==0) cover.addView(coverPhoto())
+                title.addView(wordmark())
+                stage.addView(openingActions(::openFinder,::explainPhotoPermission,
+                    { sample=true; render() },{ people=true; render() }),LinearLayout.LayoutParams(-1,0,1f))
+            } else {
+                title.addView(pageTitle(getString(R.string.photos_tab)))
+                renderPermission()
+            }
+            return
+        }
+        if (people) {
+            if (connected == null) title.addView(pageTitle(getString(R.string.people_tab)))
+            renderPeople()
+            return
+        }
+        val heading = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(px(AlbumInset),0,px(12),0)
+        }
+        val photosTitle = pageTitle(getString(R.string.photos_tab), if (compact) 24f else 36f)
+        if (compact) heading.addView(photosTitle, LinearLayout.LayoutParams(0,-2,1f))
+        else title.addView(photosTitle)
         fun textAction(label: Int, id: Int, click: () -> Unit) = button(getString(label), false, click).apply {
             this.id = id
             textSize = 14f
             setPadding(px(12), px(8), px(12), px(8))
         }
-        if (sample) titleRow.addView(textAction(R.string.exit_preview, R.id.sample_exit) { sample = false; render() })
-        else if (photoAccess()) titleRow.addView(textAction(R.string.access_manage, R.id.photo_access, ::explainPhotoPermission))
-        heading.addView(titleRow)
-        stage.addView(heading)
-        val summary = text(getString(if (sample) R.string.sample_preview else R.string.device_library), 14f, color = R.color.secondary)
-        if (!compact) heading.addView(summary, block(this, 0))
+        val summary = text("",15f,color=R.color.secondary)
+        if (!compact) heading.addView(summary,LinearLayout.LayoutParams(0,-2,1f))
+        if (sample) heading.addView(textAction(R.string.exit_preview, R.id.sample_exit) { sample = false; render() })
+        else heading.addView(textAction(R.string.access_manage, R.id.photo_access, ::explainPhotoPermission))
         if (sample) {
             summary.setTextColor(getColor(R.color.accent))
             summary.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         }
         renderedSample = sample
-        gallery = PhotoGrid(this) { count, isSample ->
+        gallery = PhotoGrid(this, heading) { count, isSample ->
             summary.visibility = if (count == null) View.GONE else View.VISIBLE
             summary.text = when {
                 count == null -> getString(R.string.library_failed)
@@ -141,19 +169,14 @@ class MainActivity : PhotoScreen() {
     private fun renderPermission() {
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val empty = formColumn()
-        val first = !getPreferences(MODE_PRIVATE).getBoolean("photo-permission-requested", false)
-        if (first) {
-            empty.addView(prints(compact=compact))
-            empty.addView(welcomeTitle(), block(this, 14))
-            empty.addView(text(getString(R.string.welcome_body), 17f, color = R.color.secondary), block(this, 12))
-        } else {
-            empty.addView(prints(compact=true))
-            empty.addView(pageTitle(getString(R.string.access_intro), 30f), block(this, 20))
-        }
+        empty.addView(emblem(Mark.PHOTOS))
+        empty.addView(pageTitle(getString(R.string.access_intro),30f),block(this,20))
         val description = if (Build.VERSION.SDK_INT >= 34) R.string.access_description else R.string.access_description_library
-        if (!first) empty.addView(text(getString(description), 16f, color = R.color.secondary), block(this, 10))
-        empty.addView(button(getString(R.string.access_action), action = ::explainPhotoPermission).apply { id = R.id.photo_access }, block(this, 24))
-        empty.addView(button(getString(R.string.explore_sample), false) { sample = true; render() }.apply { id = R.id.sample_action }, block(this, 4))
+        empty.addView(text(getString(description),16f,color=R.color.secondary),block(this,10))
+        empty.addView(button(getString(R.string.access_action),action=::explainPhotoPermission)
+            .apply { id=R.id.photo_access },block(this,24))
+        empty.addView(button(getString(R.string.explore_sample),false) { sample=true;render() }
+            .apply { id=R.id.sample_action },block(this,6))
         scroll.addView(empty)
         stage.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
     }
@@ -179,7 +202,7 @@ class MainActivity : PhotoScreen() {
 
     private fun setDetailVisible(detail: Boolean) {
         val visibility = if (detail) View.GONE else View.VISIBLE
-        toolbar.visibility = visibility
+        toolbar.visibility = if (compact && people) View.GONE else visibility
         navigation.visibility = visibility
     }
 
@@ -234,9 +257,21 @@ class MainActivity : PhotoScreen() {
             requestPermissions(permissions, 1)
         }
     }
-    override fun onResume() { super.onResume(); if (ready) render() }
-    override fun onPause() { releaseInbox(); super.onPause() }
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); if (requestCode == 1) render() }
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        // Only bundled samples can survive a return without an access refresh.
+        val reuseSamples = sample && renderedSample && !people && lastTab == Mark.PHOTOS &&
+            gallery != null && photoFocusOnReturn == null
+        if (ready && !reuseSamples) render()
+    }
+
+    override fun onPause() { resumed = false; releaseInbox(); super.onPause() }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1 && resumed) render()
+    }
     private fun rememberScroll() {
         gallery?.let { densityStep=it.densityStep;scrollState = scrollState.remember(renderedSample, it.scrollY) }
     }

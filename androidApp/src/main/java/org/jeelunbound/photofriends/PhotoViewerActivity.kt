@@ -44,6 +44,14 @@ class PhotoViewerActivity : PhotoScreen() {
     private lateinit var faceStatus: TextView
     private lateinit var faceOverlay: FaceRegionOverlay
     private lateinit var gestures: PhotoGestures
+    private lateinit var loading: android.widget.ProgressBar
+    private val indicateLoading = Runnable {
+        if (active && image.drawable == null) loading.visibility = View.VISIBLE
+    }
+    private fun stopLoading() {
+        main.removeCallbacks(indicateLoading)
+        if (::loading.isInitialized) loading.visibility = View.GONE
+    }
     private lateinit var chrome: List<View>
     private var tiles = listOf<String>()
     private var index = 0
@@ -119,6 +127,12 @@ class PhotoViewerActivity : PhotoScreen() {
         actions.addView(faceStatus, block(this, 2))
         val host=FrameLayout(this)
         host.addView(stage)
+        loading = android.widget.ProgressBar(this).apply {
+            visibility = View.GONE
+            contentDescription = getString(R.string.finder_loading_photo)
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.viewer_ink))
+        }
+        host.addView(loading, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         layout.addView(host)
         bar.setBackgroundColor(0xBD100F10.toInt())
         actions.setBackgroundColor(0xBD100F10.toInt())
@@ -141,7 +155,10 @@ class PhotoViewerActivity : PhotoScreen() {
     }
 
     private fun controls(show:Boolean) {
-        chrome.forEach { it.visibility=if(show) View.VISIBLE else View.GONE }
+        chrome.forEachIndexed { i, control ->
+            control.visibility = if (show) View.VISIBLE else View.GONE
+            if (show) control.appear(if (i == 0) -5 else 5,StateMotion)
+        }
     }
     private fun readTile() {
         if(sample!=0) sample=tiles[index].toInt() else photoUri=Uri.parse(tiles[index])
@@ -168,12 +185,7 @@ class PhotoViewerActivity : PhotoScreen() {
         readTile()
         refreshArrows()
         gestures.reset()
-        if(android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            image.animate().cancel()
-            image.translationX=delta*image.width*.24f
-            image.animate().translationX(0f).setDuration(245).setInterpolator(settle).start()
-        }
-        load(ticket)
+        load(ticket, delta)
         return true
     }
     override fun onSaveInstanceState(outState:Bundle){
@@ -206,7 +218,11 @@ class PhotoViewerActivity : PhotoScreen() {
         load(ticket)
     }
 
-    private fun load(ticket:Long) {
+    private fun load(ticket: Long, direction: Int = 0) {
+        stopLoading()
+        main.postDelayed(indicateLoading, 160L)
+        val requestedSample = sample
+        val requestedUri = photoUri
         worker.execute {
             if (!current(ticket)) return@execute
             if (!verifySource(ticket)) return@execute
@@ -215,6 +231,7 @@ class PhotoViewerActivity : PhotoScreen() {
                 runOnUiThread {
                     if (current(ticket)) {
                         if (!connectedCurrent()) { showUnavailable(R.string.friend_preview_unavailable); return@runOnUiThread }
+                        stopLoading()
                         image.setImageBitmap(existing)
                         showDetectionHint()
                         faceAction.isEnabled = true
@@ -222,23 +239,26 @@ class PhotoViewerActivity : PhotoScreen() {
                 }
                 return@execute
             }
+            if (!current(ticket)) return@execute
             val bitmap = try {
-                val source = if (sample in 1..5) ImageDecoder.createSource(assets, "samples/photo$sample.jpg")
-                    else ImageDecoder.createSource(contentResolver, requireNotNull(photoUri))
+                val source = if (requestedSample in 1..5) ImageDecoder.createSource(assets, "samples/photo$requestedSample.jpg")
+                    else ImageDecoder.createSource(contentResolver, requireNotNull(requestedUri))
                 ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                     decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
                     decoder.setTargetSampleSize(previewSampleSize(info.size.width, info.size.height))
                 }
             } catch (_: Exception) { null }
-            if (!verifySource(ticket)) { bitmap?.recycle(); return@execute }
+            if (!current(ticket) || !verifySource(ticket)) { bitmap?.recycle(); return@execute }
             runOnUiThread {
                 if (!current(ticket)) { bitmap?.recycle(); return@runOnUiThread }
                 if (!connectedCurrent()) { bitmap?.recycle(); showUnavailable(R.string.friend_preview_unavailable); return@runOnUiThread }
                 if (bitmap != null) {
                     decoded = bitmap
+                    stopLoading()
                     image.setImageBitmap(bitmap)
-                    image.post { if(current(ticket)) { gestures.enter(origin);origin=null } }
+                    if (direction != 0) gestures.pageIn(direction)
+                    else image.post { if (current(ticket)) { gestures.enter(origin); origin = null } }
                     showDetectionHint()
                     faceAction.isEnabled = true
                 } else showUnavailable()
@@ -248,6 +268,8 @@ class PhotoViewerActivity : PhotoScreen() {
 
     override fun onPause() {
         active = false
+        stopLoading()
+        if (::gestures.isInitialized) gestures.reset()
         epoch.incrementAndGet()
         main.removeCallbacks(recheckSource)
         friendSubscription?.close()
@@ -304,6 +326,7 @@ class PhotoViewerActivity : PhotoScreen() {
 
     private fun showUnavailable(message: Int = R.string.preview_failed) {
         epoch.incrementAndGet()
+        stopLoading()
         controls(true)
         faceAction.isEnabled = false
         faceOverlay.regions = emptyList()

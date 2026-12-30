@@ -6,9 +6,9 @@
         <item quantity="other">Checked %d photos · looking for more…</item>
     </plurals>
     <string name="inbox_scan_limit">Stopped at the %d-photo scan limit. More photos may be available. To review older photos, choose a smaller set in Android photo permissions where available.</string>
-    <string name="inbox_first_friend">Connect with a friend to find their photos on this phone.</string>
+    <string name="inbox_first_friend">Connect with a friend in person. Once they agree, review their photos here before sharing.</string>
     <string name="inbox_connect">Connect a friend</string>
-    <string name="inbox_empty_title">Your first connection</string>
+    <string name="inbox_empty_title">Find photos of a friend</string>
     <string name="inbox_options">Options</string>
     <string name="inbox_access">Choose which photos this phone can check for your friends.</string>
     <string name="inbox_retry">Try again</string>

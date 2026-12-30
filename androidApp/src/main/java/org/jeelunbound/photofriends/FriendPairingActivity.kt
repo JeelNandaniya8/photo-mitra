@@ -49,7 +49,7 @@ class FriendPairingActivity : PhotoScreen() {
         val layout = column(this)
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(12), px(8), px(20), px(8)) }
         bar.addView(icon(Mark.BACK, getString(R.string.reference_back)) { finish() })
-        bar.addView(text(getString(R.string.app_name), 18f, true).apply { letterSpacing = .02f },
+        bar.addView(text(getString(R.string.inbox_connect), 18f, true).apply { letterSpacing = .02f },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = px(8) })
         layout.addView(bar)
         panel = column(this).apply { setPadding(px(24), px(20), px(24), px(32)) }
@@ -84,7 +84,9 @@ class FriendPairingActivity : PhotoScreen() {
         panel.removeAllViews()
         when (page) {
             Page.HOME -> {
-                panel.addView(together())
+                panel.addView(contactStrip(R.drawable.print_2,R.drawable.print_4,R.drawable.print_0,true).apply {
+                    (layoutParams as LinearLayout.LayoutParams).bottomMargin = px(22)
+                })
                 panel.appear()
                 heading(R.string.pair_title)
                 paragraph(R.string.pair_intro)

@@ -13,11 +13,17 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import java.util.concurrent.Executors
 
+internal const val PrintGap = 2
+internal const val ControlRadius = 23
+internal const val AlbumInset = 22
+internal const val IconSlot = 28
+internal const val StateMotion = 165L
+internal const val PageMotion = 245L
 internal val settle = PathInterpolator(.18f,.82f,.28f,1f)
-internal fun View.appear(distance: Int = 10, duration: Long = 260) {
+internal fun View.appear(distance: Int = 10, duration: Long = PageMotion) {
     if (!ValueAnimator.areAnimatorsEnabled()) return
     animate().cancel()
-    alpha = .45f
+    alpha = .78f
     translationY = context.px(distance).toFloat()
     animate().alpha(1f).translationY(0f).setInterpolator(settle).setDuration(duration).start()
 }
@@ -28,7 +34,7 @@ internal fun View.confirmTap() {
         animate().cancel()
         scaleX = .88f
         scaleY = .88f
-        animate().scaleX(1f).scaleY(1f).setDuration(165).setInterpolator(settle).start()
+        animate().scaleX(1f).scaleY(1f).setDuration(StateMotion).setInterpolator(settle).start()
     }
 }
 
@@ -38,18 +44,18 @@ internal fun Context.wordmark() = LinearLayout(this).apply {
         setImageResource(R.drawable.ic_app)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     },LinearLayout.LayoutParams(px(33),px(33)))
-    addView(text(getString(R.string.app_name),19f,true).apply {
-        typeface = Typeface.create(Typeface.DEFAULT,760,false)
-        letterSpacing = -.045f
+    addView(text(getString(R.string.app_name),21f,true,R.color.viewer_ink).apply {
+        typeface = Typeface.create(Typeface.DEFAULT,590,false)
+        letterSpacing = -.025f
     },LinearLayout.LayoutParams(-2,-2).apply { marginStart=px(9) })
 }
 
-internal fun Context.albumHeading(label:String) = text(label,13f,true,R.color.accent).apply {
-    letterSpacing = .045f
+internal fun Context.albumHeading(label:String) = text(label,15f,true,R.color.accent).apply {
+    letterSpacing = 0f
     isAccessibilityHeading = true
 }
 
-// Only the bundled landscape samples enter this illustration, even when gallery access exists.
+// Artwork is limited to bundled fictional prints. Never use personal photos or face references here.
 private val artworkWorker = Executors.newFixedThreadPool(2)
 private val printsCache = object:android.util.LruCache<Int,android.graphics.Bitmap>(6*1024*1024) {
     override fun sizeOf(key:Int,value:android.graphics.Bitmap)=value.allocationByteCount
@@ -63,98 +69,70 @@ internal fun Context.samplePrint(number:Int):android.graphics.Bitmap {
     printsCache.put(number,bitmap)
     return bitmap
 }
-internal fun Context.prints(folder: Boolean = false, compact: Boolean = false): FrameLayout {
-    val span = minOf(360,resources.configuration.screenWidthDp-48)
-    val height = if (compact) 126 else (span * if (folder) .59 else .78).toInt()
-    val panel = FrameLayout(this).apply {
-        layoutParams = block(context).apply { this.height=px(height) }
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+internal fun Context.printImage(resource: Int) = ImageView(this).apply {
+    scaleType = ImageView.ScaleType.CENTER_CROP
+    setBackgroundColor(getColor(R.color.surface))
+    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    val app = applicationContext
+    val cached = printsCache.get(resource)
+    if (cached != null) setImageBitmap(cached)
+    else artworkWorker.execute {
+        val bitmap = printsCache.get(resource) ?: ImageDecoder.decodeBitmap(ImageDecoder.createSource(app.resources, resource))
+        printsCache.put(resource, bitmap)
+        post { setImageBitmap(bitmap) }
     }
-    val side = (height * .72).toInt()
-    val width = minOf((span*.52).toInt(), (side*1.38).toInt())
-    listOf(4, 3, 2).forEachIndexed { index, sample ->
-        val turn = floatArrayOf(-14f,13f,-4f)[index]
-        val offset = intArrayOf(-1,1,0)[index]*width/3
-        val frame = FrameLayout(this).apply {
-            background = fill(R.color.viewer_ink,10)
-            setPadding(px(5),px(5),px(5),px(10))
-            rotation = turn
-            elevation = px(3).toFloat()
-        }
-        val picture = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = fill(R.color.outline,6)
-            clipToOutline = true
-        }
-        frame.addView(picture)
-        panel.addView(frame,FrameLayout.LayoutParams(px(width),px(side),Gravity.CENTER).apply {
-            leftMargin=px(maxOf(offset,0)); rightMargin=px(maxOf(-offset,0))
-            topMargin=if(index==2) px(9) else 0
-        })
-        val app = applicationContext
-        val cached=printsCache.get(sample)
-        if(cached!=null) picture.setImageBitmap(cached)
-        else artworkWorker.execute {
-            val bitmap=runCatching { app.samplePrint(sample) }.getOrNull()
-            picture.post { picture.setImageBitmap(bitmap) }
-        }
-        if (ValueAnimator.areAnimatorsEnabled()) {
-            frame.rotation=0f
-            frame.translationX = -offset * resources.displayMetrics.density
-            frame.animate().rotation(turn).translationX(0f).setDuration(390).setInterpolator(settle).start()
-        }
-    }
-    if (folder) panel.addView(PhotoMark(this,Mark.FINDER,R.color.canvas).apply {
-        background=fill(R.color.accent,25)
-        elevation=px(5).toFloat()
-    },FrameLayout.LayoutParams(px(50),px(50),Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {bottomMargin=px(4)})
-    return panel
 }
+
+internal fun Context.contactStrip(lead: Int, upper: Int, lower: Int, compact: Boolean = false) =
+    LinearLayout(this).apply {
+        val span = minOf(520, resources.configuration.screenWidthDp - 2 * AlbumInset)
+        layoutParams = block(context).apply { height = px(if (compact) 144 else span * 2 / 3) }
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        addView(printImage(lead), LinearLayout.LayoutParams(0,-1,2f))
+        addView(column(context).apply {
+            addView(printImage(upper), LinearLayout.LayoutParams(-1,0,1f))
+            addView(printImage(lower), LinearLayout.LayoutParams(-1,0,1f).apply { topMargin = px(4) })
+        }, LinearLayout.LayoutParams(0,-1,1f).apply { marginStart = px(4) })
+        appear(6)
+    }
 
 internal fun Context.albumDock(current: Mark, previous: Mark?, move: (Mark) -> Unit) =
     LinearLayout(this).apply {
         val compact = resources.configuration.screenHeightDp < 480
-        val stack = !compact && (resources.configuration.fontScale > 1.2f || resources.configuration.screenWidthDp < 370)
-        val outer = maxOf(14,(resources.configuration.screenWidthDp-454)/2)
+        val stack = !compact || resources.configuration.screenWidthDp < 460
+        val inset = maxOf(if(compact) 4 else 20,(resources.configuration.screenWidthDp-440)/2)
         layoutParams = block(context).apply {
-            setMargins(px(outer),px(if(compact) 1 else 6),px(outer),px(if(compact) 1 else 9))
+            setMargins(px(inset),px(if(compact) 1 else 8),px(inset),px(if(compact) 1 else 12))
         }
-        background=fill(R.color.dock,34)
-        setPadding(px(5),px(if (compact) 2 else 5),px(5),px(if (compact) 2 else 5))
-        elevation=px(3).toFloat()
-        val marks = listOf(Mark.PHOTOS,Mark.PEOPLE,Mark.FINDER)
-        marks.forEachIndexed { i,mark ->
-            val active = mark==current
+        setPadding(px(8),0,px(8),0)
+        background = glass(38)
+        elevation = px(4).toFloat()
+        listOf(Mark.PHOTOS,Mark.PEOPLE,Mark.FINDER).forEachIndexed { i,mark ->
+            val active = mark == current
             val label = getString(listOf(R.string.photos_tab,R.string.people_tab,R.string.finder_short)[i])
-            val item = FrameLayout(context).apply {
+            val color = if (active) R.color.accent else R.color.secondary
+            val item = LinearLayout(context).apply {
                 id = listOf(R.id.photos_tab,R.id.people_tab,R.id.finder_tab)[i]
-                isFocusable=true
-                isSelected=active
-                minimumHeight=px(50)
-                contentDescription=if(mark==Mark.FINDER) getString(R.string.finder_title) else label
-                if (active) {
-                    val highlight = FrameLayout(context).apply { background=fill(R.color.dock_active,30) }
-                    addView(highlight,FrameLayout.LayoutParams(-1,-1))
-                    if(previous!=null && previous!=current && ValueAnimator.areAnimatorsEnabled()) highlight.post {
-                        highlight.translationX=(marks.indexOf(previous)-i)*highlight.width.toFloat()*
-                            (if (layoutDirection==View.LAYOUT_DIRECTION_RTL) -1 else 1)
-                        highlight.animate().translationX(0f).setDuration(240).setInterpolator(settle).start()
-                    }
-                }
-                val color = if(active) R.color.dock else R.color.viewer_ink
-                val line = LinearLayout(context).apply {
-                    gravity=Gravity.CENTER
-                    orientation=if(stack) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-                    setPadding(0,px(4),0,px(4))
-                    addView(PhotoMark(context,mark,color),LinearLayout.LayoutParams(px(26),px(26)))
-                    if(!compact || resources.configuration.fontScale<1.55f)
-                        addView(text(label,14f,true,color).apply {
-                            importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                            gravity=Gravity.CENTER
-                        },LinearLayout.LayoutParams(-2,-2).apply { marginStart=if(stack) 0 else px(6) })
-                }
-                addView(line,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER))
-                setOnClickListener { if(!active) { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);move(mark) } }
+                isFocusable = true
+                isSelected = active
+                background = pressable(radius=32)
+                minimumHeight = px(if (compact) 48 else 66)
+                contentDescription = if(mark==Mark.FINDER) getString(R.string.finder_title) else label
+                gravity = Gravity.CENTER
+                orientation = if (stack) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+                addView(PhotoMark(context,mark,color).apply {
+                    if(active && previous != null && previous != current) appear(3, StateMotion)
+                }, LinearLayout.LayoutParams(px(IconSlot),px(IconSlot)))
+                addView(text(label,13f,active,color).apply {
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    gravity = Gravity.CENTER
+                    if (active) typeface = Typeface.DEFAULT_BOLD
+                },LinearLayout.LayoutParams(-2,-2).apply { marginStart = if(stack) 0 else px(6) })
+                if (active && stack) addView(View(context).apply {
+                    background=fill(color,2)
+                    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },LinearLayout.LayoutParams(px(14),px(2)).apply { topMargin=px(3) })
+                setOnClickListener { if (!active) { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); move(mark) } }
             }
             addView(item,LinearLayout.LayoutParams(0,-2,1f))
         }
@@ -163,10 +141,10 @@ internal fun Context.albumDock(current: Mark, previous: Mark?, move: (Mark) -> U
 internal fun android.widget.EditText.albumInput() {
     backgroundTintList=null
     background=android.graphics.drawable.StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused),context.fill(R.color.surface,16).apply {
+        addState(intArrayOf(android.R.attr.state_focused),context.fill(R.color.surface,ControlRadius).apply {
             setStroke(context.px(2),context.getColor(R.color.accent))
         })
-        addState(intArrayOf(),context.fill(R.color.surface,16).apply {
+        addState(intArrayOf(),context.fill(R.color.surface,ControlRadius).apply {
             setStroke(context.px(1),context.getColor(R.color.secondary))
         })
     }
@@ -176,36 +154,10 @@ internal fun android.widget.EditText.albumInput() {
 
 internal fun Context.emblem(mark:Mark) = PhotoMark(this,mark).apply {
     layoutParams=LinearLayout.LayoutParams(px(62),px(62)).apply {bottomMargin=px(18)}
-    background=fill(if(mark==Mark.PEOPLE) R.color.sky else R.color.sun,23)
+    background=fill(if(mark==Mark.PEOPLE) R.color.sky else R.color.tint,ControlRadius)
 }
 
-// Two overlapping print silhouettes. Never populated with reference portraits.
-internal fun Context.together() = FrameLayout(this).apply {
-    layoutParams=block(context).apply { height=px(if(resources.configuration.screenHeightDp<500) 106 else 168) }
-    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    listOf(R.color.sun,R.color.sky).forEachIndexed { i,paper ->
-        val direction=if(i==0) -1 else 1
-        val print=FrameLayout(context).apply {
-            background=fill(paper,36)
-            val mark=PhotoMark(context,if(i==0) Mark.PHOTOS else Mark.PEOPLE)
-            mark.scaleX=1.85f;mark.scaleY=1.85f
-            addView(mark,FrameLayout.LayoutParams(px(48),px(48),Gravity.CENTER))
-            rotation=direction*11f
-            if(ValueAnimator.areAnimatorsEnabled()){
-                translationX=-direction*px(38).toFloat()
-                animate().translationX(0f).setDuration(330).setInterpolator(settle).start()
-            }
-        }
-        addView(print,FrameLayout.LayoutParams(px(96),px(96),Gravity.CENTER).apply {
-            if(i==0) rightMargin=px(66) else leftMargin=px(66)
-        })
-    }
-}
-
-internal fun Context.welcomeTitle() = pageTitle(getString(R.string.welcome_title),36f).apply {
-    val split=text.indexOf('\n')+1
-    if(split>0) text=android.text.SpannableString(text).apply {
-        setSpan(android.text.style.ForegroundColorSpan(getColor(R.color.accent)),split,length,33)
-        setSpan(android.text.style.TypefaceSpan(Typeface.create("serif",Typeface.ITALIC)),split,length,33)
-    }
+internal fun Context.together() = contactStrip(R.drawable.print_5, R.drawable.print_1,
+    R.drawable.print_2, resources.configuration.screenHeightDp < 500).apply {
+    (layoutParams as LinearLayout.LayoutParams).bottomMargin = px(20)
 }

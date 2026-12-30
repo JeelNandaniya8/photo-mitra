@@ -32,4 +32,5 @@
     <item name="account_remove_avatar" type="id" />
     <item name="account_face" type="id" />
     <item name="account_delete" type="id" />
+    <item name="welcome_people_action" type="id" />
 </resources>
