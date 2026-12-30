@@ -7,7 +7,6 @@ import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.Outline
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.Rect
 import android.net.Uri
@@ -16,7 +15,6 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Size
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.view.ViewGroup
@@ -41,7 +39,7 @@ internal data class GalleryFocus(val photo: GalleryPhoto, val keyboard: Boolean,
 
 // Programmatic-only view: requires its owning activity and lifecycle callback; never XML-inflated.
 @android.annotation.SuppressLint("ViewConstructor")
-internal class PhotoGrid(private val owner: Activity, private val status: (Int?, Boolean) -> Unit) : ScrollView(owner) {
+internal class PhotoGrid(private val owner: Activity, private val heading: View? = null, private val status: (Int?, Boolean) -> Unit) : ScrollView(owner) {
     private val worker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>())
     private val body = column(owner)
     @Volatile private var generation = 0
@@ -56,6 +54,9 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                 // drawable after eviction from the scroll window.
                 scaleType = if (bitmap != null && bitmap.width > bitmap.height * 1.65f)
                     ScaleType.FIT_CENTER else ScaleType.CENTER_CROP
+                // No opaque backing layer under an opaque, full-bleed photo.
+                if (bitmap != null && scaleType == ScaleType.CENTER_CROP && !bitmap.hasAlpha()) background = null
+                else setBackgroundColor(context.getColor(R.color.surface))
                 if (unavailable) setImageResource(android.R.drawable.ic_dialog_alert)
                 else setImageDrawable(bitmap?.let { BitmapDrawable(resources, it) })
             } finally {
@@ -148,9 +149,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                 pending--
                 tile.loading = false
                 if (photo.sample == null && !owner.photoAccess()) {
-                    resetWindow()
-                    body.removeAllViews()
-                    status(null, false)
+                    accessLost()
                     return@runOnUiThread
                 }
                 if (window(tile) != GalleryWindow.OUTSIDE) {
@@ -211,6 +210,18 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
         addView(body, FrameLayout.LayoutParams(-1, -2))
     }
 
+    private fun accessLost() {
+        resetWindow()
+        body.removeAllViews()
+        heading?.let { body.addView(it,block(owner)) }
+        status(null,false)
+        if (heading != null) body.addView(owner.text(owner.getString(R.string.library_failed),
+            16f,color=R.color.secondary).apply {
+            setPadding(owner.px(AlbumInset),owner.px(14),owner.px(AlbumInset),0)
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        })
+    }
+
     fun load(sample: Boolean, scrollRestore: Int? = null, restoreFocus: GalleryFocus? = null) {
         resetWindow()
         signal = android.os.CancellationSignal()
@@ -222,11 +233,12 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
             setPadding(owner.px(22), owner.px(14), owner.px(22), 0)
             accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         })
-        if (!sample && !owner.photoAccess()) { body.removeAllViews(); status(null, false); return }
+        if (!sample && !owner.photoAccess()) { accessLost(); return }
         val requestedPage=page
         worker.execute {
             var more=false
             var actualPage=requestedPage
+            var total = 0
             val photos: List<GalleryPhoto>? = try {
                 if (sample) {
                     val names = owner.assets.list("samples").orEmpty()
@@ -241,6 +253,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                     }
                     requireNotNull(owner.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                         arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED), options, cancel)).use { cursor ->
+                        total = cursor.count
                         actualPage=actualPage.coerceIn(0, maxOf(0,cursor.count-1)/60)
                         cursor.moveToPosition(actualPage*60-1)
                         more=cursor.count-actualPage*60>60
@@ -251,7 +264,8 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
             owner.runOnUiThread {
                 if (!owner.isDestroyed && request == generation) {
                     body.removeAllViews()
-                    status(photos?.size, sample)
+                    heading?.let { body.addView(it, block(owner)) }
+                    status(photos?.let { if (sample) it.size else total }, sample)
                     if (photos == null) body.addView(column(owner).apply {
                         setPadding(owner.px(22), owner.px(20), owner.px(22), 0)
                         addView(owner.text(owner.getString(R.string.library_failed), 16f, color = R.color.secondary))
@@ -276,9 +290,14 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
 
     private fun render(photos: List<GalleryPhoto>, sample: Boolean, request: Int, restoreFocus: GalleryFocus?) {
         if (photos.isEmpty()) {
-            body.addView(owner.text(owner.getString(R.string.library_empty), 18f, true).apply {
-                setPadding(owner.px(22), owner.px(18), owner.px(22), 0)
-            }, block(owner))
+            body.addView(owner.formColumn().apply {
+                addView(owner.emblem(Mark.PHOTOS))
+                addView(owner.pageTitle(owner.getString(R.string.library_empty),26f))
+                if (heading != null && !sample) {
+                    addView(owner.text(owner.getString(R.string.empty_access_hint),16f,
+                        color=R.color.secondary),block(owner,12))
+                }
+            },block(owner,18))
             return
         }
         val zone = ZoneId.systemDefault()
@@ -292,7 +311,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                 yesterday -> owner.getString(R.string.yesterday)
                 else -> date.format(dateLabel)
             }
-            body.addView(owner.text(title, 16f, true).apply {
+            body.addView(owner.text(title, 20f, true).apply {
                 isAccessibilityHeading = true
                 setPadding(owner.px(20), owner.px(10), owner.px(20), owner.px(8))
             })
@@ -301,8 +320,8 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                 private var side=0
                 private var lead=0
                 private var spread=false
-                private val gap=owner.px(5)
-                private val gutter=owner.px(12)
+                private val gap=owner.px(PrintGap)
+                private val gutter=0
                 override fun onMeasure(w:Int,h:Int) {
                     val width=MeasureSpec.getSize(w)
                     val span=width-2*gutter
@@ -312,7 +331,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
                     spread=!wide && cols==3 && densityStep==0 && childCount>=6 && childCount%3==0
                     lead=if(!wide && (cols==1 || (densityStep==0 && childCount>=4 && childCount%cols==1))) 1 else 0
                     side=(span+gap)/cols-gap
-                    val hero=minOf((span*.66f).toInt(),owner.px(354))
+                    val hero=minOf((span * (if (sample) .66f else .85f)).toInt(),owner.px(354))
                     val rows=(childCount-lead+cols-1)/cols + if(spread) 1 else 0
                     for(i in 0 until childCount) {
                         if(spread && i==0) {
@@ -347,9 +366,7 @@ internal class PhotoGrid(private val owner: Activity, private val status: (Int?,
             for ((index, photo) in items) {
                 val image = Thumbnail(owner).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
-                    background = owner.fill(R.color.outline, 12)
-                    clipToOutline = true
-                    outlineProvider = object : ViewOutlineProvider() { override fun getOutline(view: View, outline: Outline) { outline.setRoundRect(0, 0, view.width, view.height, owner.px(12).toFloat()) } }
+                    setBackgroundColor(owner.getColor(R.color.surface))
                     contentDescription = owner.getString(R.string.photo_description, index + 1)
                     isFocusable = true
                     setOnClickListener {

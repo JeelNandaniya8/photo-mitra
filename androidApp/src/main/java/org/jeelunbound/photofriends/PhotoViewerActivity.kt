@@ -155,7 +155,10 @@ class PhotoViewerActivity : PhotoScreen() {
     }
 
     private fun controls(show:Boolean) {
-        chrome.forEach { it.visibility=if(show) View.VISIBLE else View.GONE }
+        chrome.forEachIndexed { i, control ->
+            control.visibility = if (show) View.VISIBLE else View.GONE
+            if (show) control.appear(if (i == 0) -5 else 5,StateMotion)
+        }
     }
     private fun readTile() {
         if(sample!=0) sample=tiles[index].toInt() else photoUri=Uri.parse(tiles[index])

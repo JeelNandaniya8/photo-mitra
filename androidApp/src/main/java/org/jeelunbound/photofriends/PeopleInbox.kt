@@ -45,6 +45,8 @@ internal class InboxPosition(
     val seenRevisions: Map<String, PhotoRevision>,
     val listTop:Int=0,
     val detailTop:Int=0,
+    val focusId:String?=null,
+    val listMode:Boolean=false,
 )
 
 internal class PeopleInbox(
@@ -60,6 +62,9 @@ internal class PeopleInbox(
     private val main = Handler(Looper.getMainLooper())
     private var job: GalleryMatchJob? = null
     private var screen: FriendPhotoScreen? = null
+    private var focusId=position?.focusId
+    private var listMode=position?.listMode ?: false
+    private var deck:PortraitDeck?=null
     private var listTop=position?.listTop ?: 0
     private var detailTop=position?.detailTop ?: 0
     private var listScroll:ScrollView?=null
@@ -84,6 +89,7 @@ internal class PeopleInbox(
     private var scannedCount = 0
     private val friendButtons = mutableMapOf<String, Button>()
     private val friendRows = mutableMapOf<String, LinearLayout>()
+    private var uncertainGroup: LinearLayout? = null
     private var readyGroup: LinearLayout? = null
     private var otherGroup: LinearLayout? = null
     private var groupedReady = emptyList<String>()
@@ -134,7 +140,7 @@ internal class PeopleInbox(
 
     fun position(): InboxPosition {
         rememberPicking()
-        return InboxPosition(friendId, excluded, selectedForReview, reviewMode, seenRevisions.toMap(),listScroll?.scrollY ?: listTop,screen?.firstIndex() ?: detailTop)
+        return InboxPosition(friendId, excluded, selectedForReview, reviewMode, seenRevisions.toMap(),listScroll?.scrollY ?: listTop,screen?.firstIndex() ?: detailTop,focusId,listMode)
     }
 
     private fun rememberPicking() {
@@ -277,11 +283,13 @@ internal class PeopleInbox(
         clearCovers()
         listScroll?.takeIf { it.scrollY>0 }?.let { listTop=it.scrollY }
         listScroll=null
+        deck=null
         screen?.dispose()
         screen = null
         detailPhotos = null
         friendButtons.clear()
         friendRows.clear()
+        uncertainGroup = null
         readyGroup = null
         otherGroup = null
         groupedReady = emptyList()
@@ -304,11 +312,18 @@ internal class PeopleInbox(
             orientation = if (stackHeading) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             gravity = if (stackHeading) Gravity.START else Gravity.CENTER_VERTICAL
         }
-        heading.addView(owner.pageTitle(owner.getString(if (connected == null) R.string.people_tab else R.string.connected_photo_inbox), 36f),
+        if (connected != null || owner.resources.configuration.screenHeightDp < 480) heading.addView(owner.pageTitle(owner.getString(if (connected == null) R.string.people_tab else R.string.connected_photo_inbox), 36f),
             if (stackHeading) block(owner) else LinearLayout.LayoutParams(0, -2, 1f))
         if (loaded != null && connected == null) heading.addView(owner.button(owner.getString(R.string.inbox_options), false) { options(loaded) }
             .apply { setPadding(owner.px(10), owner.px(8), owner.px(10), owner.px(8)) })
-        content.addView(heading, block(owner))
+        val inlineConnect = heading.childCount == 1 && connected == null && loaded != null &&
+            loaded.friends.isNotEmpty() && owner.resources.configuration.screenHeightDp >= 480
+        val emptyMenu = connected == null && loaded?.friends?.isEmpty() == true &&
+            owner.resources.configuration.screenHeightDp >= 480
+        if (!emptyMenu && !inlineConnect && heading.childCount > 0) {
+            if (connected == null && !stackHeading) heading.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            content.addView(heading, block(owner))
+        }
         val gateway = org.jeelunbound.photofriends.auth.FirebaseSignupGateway.get(owner)
         fun openConnections() {
             owner.startActivity(Intent(owner, ConnectedFriendActivity::class.java)
@@ -353,17 +368,58 @@ internal class PeopleInbox(
         }
         if (loaded.friends.isEmpty()) {
             content.addView(owner.together())
-            content.addView(owner.pageTitle(owner.getString(R.string.inbox_empty_title), 28f), block(owner, 24))
+            content.addView(owner.pageTitle(owner.getString(R.string.inbox_empty_title), 30f), block(owner))
             message(owner.getString(R.string.inbox_first_friend))
             action(R.string.inbox_connect, R.id.inbox_connect, true, connect)
+            if (emptyMenu) {
+                heading.gravity = Gravity.CENTER
+                content.addView(heading,block(owner,6))
+            }
             return
         }
-        val addFriend=owner.button(owner.getString(R.string.inbox_connect), false, connect).apply {
-            id = R.id.inbox_connect
-            setPadding(owner.px(12), owner.px(8), owner.px(12), owner.px(8))
-            background = owner.pressable(R.color.tint,18)
+        val canBrowse = inlineConnect && owner.photoAccess() && scanError==null &&
+            owner.resources.configuration.run { screenHeightDp >= 500 && screenWidthDp >= 320 && fontScale <= 1.4f }
+        if (canBrowse && !listMode) {
+            content.setPadding(0,0,0,owner.px(12))
+            val tools=LinearLayout(owner).apply {
+                gravity=Gravity.CENTER_VERTICAL
+                setPadding(owner.px(16),0,owner.px(16),0)
+            }
+            tools.addView(owner.button("List",false) { listMode=true;render() }.apply {
+                contentDescription="Show friend list"
+            })
+            tools.addView(android.widget.Space(owner),LinearLayout.LayoutParams(0,1,1f))
+            tools.addView(heading)
+            tools.addView(owner.button("+",false,connect).apply {
+                id=R.id.inbox_connect
+                textSize=26f
+                contentDescription=owner.getString(R.string.inbox_connect)
+                setPadding(0,0,0,0)
+                background=owner.glass(24)
+            },LinearLayout.LayoutParams(owner.px(48),owner.px(48)))
+            content.addView(tools,block(owner,6))
+            val portraits=loaded.friends.map { Portrait(it.id,it.name,owner.displayPrint(it.id,it.revision)) }
+                .sortedWith(compareBy({it.print==null},{it.name.lowercase(java.util.Locale.ROOT)}))
+            val first=focusId ?: portraits[minOf(3, portraits.size/2)].id
+            deck=PortraitDeck(owner,portraits,first,::pendingCaption,{focusId=it}) { id ->
+                if (!owner.photoAccess()) requestAccess()
+                else { detailTop=0;friendId=id;resetPicking();notice=null;render() }
+            }
+            content.addView(deck)
+        } else {
+            if (canBrowse) content.addView(owner.button("Show carousel",false) {
+                listMode=false;listTop=0;render()
+            },block(owner))
+            val addFriend=owner.button(owner.getString(R.string.inbox_connect), false, connect).apply {
+                id = R.id.inbox_connect
+                setPadding(owner.px(12), owner.px(8), owner.px(12), owner.px(8))
+                background = owner.pressable(R.color.tint,ControlRadius)
+            }
+            if (inlineConnect) {
+                heading.addView(addFriend,0,if(stackHeading) block(owner) else LinearLayout.LayoutParams(0,-2,1f))
+                content.addView(heading,block(owner))
+            } else if(connected==null) content.addView(addFriend,LinearLayout.LayoutParams(-2,-2).apply {topMargin=owner.px(9)})
         }
-        if(connected==null) content.addView(addFriend,LinearLayout.LayoutParams(-2,-2).apply {topMargin=owner.px(9)})
         if (!owner.photoAccess()) {
             message(owner.getString(R.string.inbox_access))
             action(R.string.access_action, R.id.photo_access, true, requestAccess)
@@ -374,6 +430,7 @@ internal class PeopleInbox(
             listProgressLabel = owner.text(progressMessage(), 14f, color = R.color.secondary).apply {
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             }
+            listProgressLabel?.gravity=Gravity.CENTER
             content.addView(listProgressLabel, block(owner, 12))
             listProgressBar = ProgressBar(owner, null, android.R.attr.progressBarStyleHorizontal).apply {
                 isIndeterminate = true
@@ -382,18 +439,31 @@ internal class PeopleInbox(
             }
             content.addView(listProgressBar, block(owner, 6).apply { height = owner.px(2) })
         }
+        if(deck!=null) {
+            if(settled) scanNotice?.let {
+                content.addView(owner.text(it,14f,color=R.color.secondary).apply {
+                    gravity=Gravity.CENTER
+                    setPadding(owner.px(16),0,owner.px(16),0)
+                },block(owner,12))
+            }
+            return
+        }
         val ready = column(owner)
         ready.addView(groupTitle(R.string.people_ready_group))
+        val uncertain = column(owner)
+        uncertain.addView(groupTitle(R.string.people_uncertain_group))
         val rest = column(owner)
         rest.addView(groupTitle(R.string.people_your_friends))
         content.addView(ready, block(owner, 18))
+        content.addView(uncertain, block(owner, 18))
+        uncertainGroup = uncertain
         content.addView(rest, block(owner, 14))
         readyGroup = ready
         otherGroup = rest
         for (person in loaded.friends) {
             val open = {
                 if (!owner.photoAccess()) requestAccess()
-                else { detailTop=0;friendId = person.id; resetPicking(); notice = null; render() }
+                else { focusId=person.id;detailTop=0;friendId = person.id; resetPicking(); notice = null; render() }
             }
             val row = LinearLayout(owner).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -402,13 +472,16 @@ internal class PeopleInbox(
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 setOnClickListener { open() }
             }
-            if (owner.resources.configuration.fontScale < 1.5f) row.addView(owner.friendInitial(person.name, 58))
+            if (owner.resources.configuration.fontScale < 1.5f) {
+                val image=if(connected==null) owner.displayPrint(person.id,person.revision) else null
+                row.addView(owner.identityPortrait(person.name,image,68))
+            }
             val label = owner.button("", false, open).apply {
                 text = friendLabel(person)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 minimumHeight = owner.px(98)
                 minHeight = owner.px(98)
-                textSize = 19f
+                textSize = 21f
                 setPadding(owner.px(12), owner.px(10), owner.px(8), owner.px(10))
                 setTextColor(owner.getColor(R.color.ink))
                 background = owner.pressable(radius = 18)
@@ -430,6 +503,7 @@ internal class PeopleInbox(
 
     private fun groupFriends(loaded: Scope, initial: Boolean = false) {
         val ready = readyGroup ?: return
+        val uncertain = uncertainGroup ?: return
         val rest = otherGroup ?: return
         val ordered = loaded.friends.sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
         val priority = if (!settled) emptyList() else
@@ -439,10 +513,11 @@ internal class PeopleInbox(
         if (!initial && groupedReady == readyIds) return
         groupedReady = readyIds
         ready.removeViews(1, ready.childCount - 1)
+        uncertain.removeViews(1, uncertain.childCount - 1)
         rest.removeViews(1, rest.childCount - 1)
         // Reserve enough room for both counts before adding a photo stack.
         val roomForCover = owner.resources.configuration.run {
-            val labelWidth = minOf(screenWidthDp - 48, 520) - 58 - 28 - 78 - 26
+            val labelWidth = minOf(screenWidthDp - 48, 520) - 68 - 28 - 78 - 26
             fontScale < 1.3f && labelWidth >= 130 * fontScale
         }
         fun add(group: LinearLayout, people: List<PairedFriend>) {
@@ -457,7 +532,9 @@ internal class PeopleInbox(
                 }
             }
         }
-        add(ready, priority)
+        val (suggestions, undecided) = priority.partition { rows[it.id].orEmpty().isNotEmpty() }
+        add(ready, suggestions)
+        add(uncertain, undecided)
         val prioritized = readyIds.toSet()
         add(rest, ordered.filter { it.id !in prioritized })
         if(settled && listTop>0) listScroll?.let { scroll -> scroll.post { scroll.scrollTo(0,listTop) } }
@@ -554,7 +631,8 @@ internal class PeopleInbox(
             } },
             { selection -> send(ticket, loaded, person.id, selection, lookup.get()) },
             ::load,
-            { undo(ticket, loaded, person.id) }, reviewMode)
+            { undo(ticket, loaded, person.id) }, reviewMode,
+            if(connected==null) owner.displayPrint(person.id,person.revision) else null)
         screen = view
         view.appear(8, 190)
         view.restoreIndex(detailTop)
@@ -697,10 +775,10 @@ internal class PeopleInbox(
     private fun progressMessage(): String = if (scannedCount == 0) owner.getString(R.string.inbox_finding)
         else owner.resources.getQuantityString(R.plurals.inbox_scan_progress, scannedCount, scannedCount)
 
-    private fun friendLabel(person: PairedFriend): CharSequence {
-        val suggested = rows[person.id].orEmpty().size
-        val uncertain = reviewRows[person.id].orEmpty().size
-        val summary = when {
+    private fun pendingCaption(id:String):String {
+        val suggested = rows[id].orEmpty().size
+        val uncertain = reviewRows[id].orEmpty().size
+        return when {
             suggested > 0 && uncertain > 0 -> owner.getString(R.string.people_suggested_pending, suggested, uncertain)
             suggested > 0 -> owner.resources.getQuantityString(R.plurals.inbox_ready_count, suggested, suggested)
             uncertain > 0 -> owner.resources.getQuantityString(R.plurals.people_uncertain_count, uncertain, uncertain)
@@ -708,15 +786,21 @@ internal class PeopleInbox(
             settled -> owner.getString(R.string.people_no_photos)
             else -> owner.getString(R.string.people_finding_photos)
         }
+    }
+
+    private fun friendLabel(person: PairedFriend): CharSequence {
+        val suggested = rows[person.id].orEmpty().size
+        val summary = pendingCaption(person.id)
         return SpannableString(person.name + "\n" + summary).apply {
             setSpan(StyleSpan(Typeface.BOLD), 0, person.name.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             val start = person.name.length + 1
-            setSpan(RelativeSizeSpan(.84f), start, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(RelativeSizeSpan(.73f), start, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             setSpan(ForegroundColorSpan(owner.getColor(if (suggested > 0) R.color.accent else R.color.secondary)), start, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 
     private fun updateScanViews(loaded: Scope, added: Set<String>? = null, uncertain: Set<String> = emptySet()) {
+        deck?.refresh()
         listProgressLabel?.text = if (settled) scanNotice else progressMessage()
         if (settled) listProgressBar?.visibility = android.view.View.GONE
         // Batch results contain only additions. Settlement changes even zero-match rows.
@@ -736,6 +820,7 @@ internal class PeopleInbox(
     fun dispose() {
         clearCovers()
         disposed = true
+        deck=null
         generation++
         main.removeCallbacks(refreshFromGallery)
         if (observingGallery) {

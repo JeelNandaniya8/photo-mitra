@@ -34,8 +34,8 @@ internal fun Context.text(value: String, size: Float, strong: Boolean = false, c
 }
 
 internal fun Context.pageTitle(value: String, size: Float = 36f) = text(value, size, true).apply {
-    typeface = Typeface.create(Typeface.create("sans-serif", Typeface.NORMAL), 760, false)
-    letterSpacing = -.045f
+    typeface = Typeface.create(Typeface.create("sans-serif", Typeface.NORMAL), 670, false)
+    letterSpacing = -.033f
     setLineSpacing(px(2).toFloat(), 1f)
 }
 
@@ -70,17 +70,17 @@ internal fun Context.pressable(color: Int? = null, radius: Int = 8) = RippleDraw
     ColorStateList.valueOf(getColor(R.color.outline)), color?.let { fill(it, radius) }, fill(R.color.surface, radius)
 )
 internal fun Context.button(label: String, primary: Boolean = true, action: () -> Unit) = Button(this).apply {
-    text = label; textSize = 16f; isAllCaps = false; minHeight = px(52); minimumHeight = px(52)
-    setPadding(px(20), px(12), px(20), px(12)); stateListAnimator = null; elevation = 0f
+    text = label; textSize = 16f; isAllCaps = false; minHeight = px(54); minimumHeight = px(54)
+    setPadding(px(18), px(12), px(20), px(12)); stateListAnimator = null; elevation = 0f
     letterSpacing = 0f
     val textColor = getColor(if (primary) R.color.canvas else R.color.accent)
     setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
         intArrayOf(getColor(R.color.secondary), textColor)))
     typeface = Typeface.create(Typeface.DEFAULT,620,false)
     background = if(primary) android.graphics.drawable.StateListDrawable().apply {
-        addState(intArrayOf(-android.R.attr.state_enabled),fill(R.color.tint,19))
-        addState(intArrayOf(),pressable(R.color.accent,19))
-    } else pressable(radius=19)
+        addState(intArrayOf(-android.R.attr.state_enabled),fill(R.color.surface,ControlRadius))
+        addState(intArrayOf(),glassAction())
+    } else pressable(radius=ControlRadius)
     setOnClickListener { action() }
 }
 internal fun column(context: Context) = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -111,11 +111,12 @@ internal class PhotoMark @JvmOverloads constructor(context: Context, private val
         super.onDraw(canvas)
         canvas.save(); canvas.translate((width - context.px(24)) / 2f, (height - context.px(24)) / 2f)
         val scale = resources.displayMetrics.density
-        canvas.scale(scale, scale); paint.color = context.getColor(color); paint.strokeWidth = 1.7f
+        canvas.scale(scale, scale); paint.color = context.getColor(color); paint.strokeWidth = 1.55f
         when (mark) {
             Mark.FINDER -> {
                 canvas.drawCircle(10f,10f,7f,paint);canvas.drawLine(15f,15f,21f,21f,paint)
-                canvas.drawArc(7f,7f,13f,13f,185f,85f,false,paint)
+                canvas.drawCircle(10f,8f,1.4f,paint)
+                canvas.drawArc(6.5f,12f,13.5f,18f,200f,140f,false,paint)
             }
             Mark.ZIP -> {
                 canvas.drawRoundRect(5f,2f,19f,22f,3f,3f,paint)
@@ -132,7 +133,15 @@ internal class PhotoMark @JvmOverloads constructor(context: Context, private val
                 canvas.drawArc(14f,11f,22f,19f,270f,180f,false,paint)
                 canvas.drawLine(6f,19f,18f,19f,paint)
             }
-            Mark.PHOTOS -> { canvas.drawRoundRect(3f, 3f, 21f, 21f, 4f, 4f, paint); canvas.drawCircle(8f, 8f, 1.5f, paint); canvas.drawLine(4f, 17f, 10f, 12f, paint); canvas.drawLine(10f, 12f, 14f, 16f, paint); canvas.drawLine(14f, 16f, 18f, 11f, paint); canvas.drawLine(18f, 11f, 21f, 14f, paint) }
+            Mark.PHOTOS -> {
+                canvas.drawRoundRect(6f,2f,22f,18f,3f,3f,paint)
+                canvas.drawCircle(11f,7f,1f,paint)
+                canvas.drawLine(7f,16f,16f,10f,paint)
+                canvas.drawLine(16f,10f,21f,14f,paint)
+                canvas.drawLine(2f,7f,2f,19f,paint)
+                canvas.drawArc(2f,16f,8f,22f,90f,90f,false,paint)
+                canvas.drawLine(5f,22f,17f,22f,paint)
+            }
             Mark.PEOPLE -> { canvas.drawCircle(9f, 8f, 3f, paint); canvas.drawArc(3f, 13f, 15f, 24f, 185f, 170f, false, paint); canvas.drawArc(12f, 5f, 20f, 11f, -75f, 150f, false, paint); canvas.drawArc(13f, 14f, 23f, 24f, 200f, 140f, false, paint) }
             Mark.PRIVACY -> { canvas.drawRoundRect(5f, 10f, 19f, 21f, 3f, 3f, paint); canvas.drawArc(8f, 3f, 16f, 14f, 180f, 180f, false, paint); canvas.drawLine(12f, 14f, 12f, 17f, paint) }
             Mark.BACK -> {
@@ -193,10 +202,25 @@ internal fun Context.icon(mark: Mark, label: String, color: Int = R.color.ink, a
 
 abstract class PhotoScreen : Activity() {
     private var photoBackdrop = false
+    private var fullBleed = false
 
-    protected fun install(root: FrameLayout, dark: Boolean = false) {
+    protected fun immersiveCover(root: FrameLayout, enabled: Boolean) {
+        fullBleed = enabled
+        backdrop(root, enabled)
+        if (enabled) root.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+    }
+
+    protected fun backdrop(root: FrameLayout, dark: Boolean) {
         photoBackdrop = dark
         root.setBackgroundColor(getColor(if (dark) R.color.viewer_canvas else R.color.canvas))
+        if (root.isAttachedToWindow) {
+            protectNavigation(root)
+            applyBars()
+        }
+    }
+
+    protected fun install(root: FrameLayout, dark: Boolean = false, underlay: View? = null) {
+        backdrop(root, dark)
         root.setOnApplyWindowInsetsListener { _, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -212,7 +236,8 @@ abstract class PhotoScreen : Activity() {
             protectNavigation(root)
             applyBars()
         }
-        setContentView(root)
+        if (underlay == null) setContentView(root)
+        else setContentView(FrameLayout(this).apply { addView(underlay); addView(root) })
         root.post { applyBars() }
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -222,6 +247,7 @@ abstract class PhotoScreen : Activity() {
     private fun protectNavigation(root: FrameLayout) {
         // Opaque protection keeps Android's three-button controls legible at all SDK levels.
         root.overlay.clear()
+        if (fullBleed) return
         val shade = getColor(if (photoBackdrop) R.color.viewer_canvas else R.color.canvas)
         root.overlay.add(ColorDrawable(shade).apply { setBounds(0, 0, root.width, root.paddingTop) })
         root.overlay.add(ColorDrawable(shade).apply { setBounds(0, root.height - root.paddingBottom, root.width, root.height) })

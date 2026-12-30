@@ -39,6 +39,7 @@ internal class FriendPhotoScreen(
     onRetry: () -> Unit,
     private val onUndo: () -> Unit,
     startInReview: Boolean,
+    displayImage: Int? = null,
 ) : LinearLayout(owner) {
     private val worker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>())
     private var disposed = false
@@ -73,7 +74,7 @@ internal class FriendPhotoScreen(
         .apply { id = R.id.friend_photo_suggestions }
     private val reviewTab = owner.button("", false) { showReview(true) }.apply { id = R.id.friend_photo_review }
     private val tabs = LinearLayout(owner).apply {
-        background=owner.fill(R.color.outline,21)
+        background=owner.fill(R.color.surface,ControlRadius)
         setPadding(owner.px(4),owner.px(4),owner.px(4),owner.px(4))
         listOf(suggestedTab, reviewTab).forEach { tab ->
             tab.textSize = 14f
@@ -85,7 +86,7 @@ internal class FriendPhotoScreen(
     private val send = owner.button("") {
         if (selected.isNotEmpty()) onSend((suggested + uncertain).filter { it in selected })
     }.apply { id = R.id.friend_photo_send }
-    private val shareHint = owner.text(owner.getString(R.string.friend_share_where), 12f, color = R.color.secondary).apply {
+    private val shareHint = owner.text(owner.getString(R.string.friend_share_where), 14f, color = R.color.secondary).apply {
         gravity = Gravity.CENTER
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
     }
@@ -111,12 +112,12 @@ internal class FriendPhotoScreen(
     private val grid = GridView(owner).apply {
         id = R.id.friend_photo_grid
         clipToPadding = false
-        setPadding(owner.px(16), owner.px(4), owner.px(16), owner.px(16))
+        setPadding(0, owner.px(4), 0, owner.px(16))
         columnWidth = owner.px(140)
         numColumns = GridView.AUTO_FIT
         stretchMode = GridView.STRETCH_COLUMN_WIDTH
-        horizontalSpacing = owner.px(8)
-        verticalSpacing = owner.px(8)
+        horizontalSpacing = owner.px(PrintGap)
+        verticalSpacing = owner.px(PrintGap)
         descendantFocusability = FOCUS_AFTER_DESCENDANTS
         setRecyclerListener { (it as? Tile)?.unbind() }
         adapter = tiles
@@ -136,9 +137,9 @@ internal class FriendPhotoScreen(
             LayoutParams(owner.px(48), owner.px(48)).apply { marginEnd=owner.px(8) })
         val panelWidth = resources.configuration.screenWidthDp * if (wide) .4f else 1f
         val withInitial = panelWidth >= 320 && resources.configuration.fontScale < 1.5f
-        if (withInitial) heading.addView(owner.friendInitial(friendName, 64))
+        if (withInitial) heading.addView(owner.identityPortrait(friendName,displayImage,64))
         heading.addView(column(owner).apply {
-            addView(owner.pageTitle(friendName, 30f).apply {
+            addView(owner.pageTitle(friendName, if(friendName.length>18) 23f else 30f).apply {
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
             }, block(owner))
@@ -284,8 +285,8 @@ internal class FriendPhotoScreen(
         suggestedTab.isSelected = !reviewMode && !inspectingSelection
         reviewTab.isSelected = reviewMode && !inspectingSelection
         listOf(suggestedTab,reviewTab).forEach {
-            it.background=owner.pressable(if(it.isSelected) R.color.surface else null,18)
-            it.setTextColor(owner.getColor(if(it.isSelected) R.color.accent else R.color.ink))
+            it.background=owner.pressable(if(it.isSelected) R.color.accent else null,ControlRadius)
+            it.setTextColor(owner.getColor(if(it.isSelected) R.color.canvas else R.color.ink))
         }
         reviewHelp.setText(when {
             inspectingSelection -> R.string.friend_inspect_help
@@ -372,7 +373,7 @@ internal class FriendPhotoScreen(
             isSaveEnabled = false
             setPadding(0, 0, 0, 0)
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = owner.fill(R.color.tint, 8)
+            background = owner.fill(R.color.surface)
             foreground = owner.pressable(radius = 8)
             clipToOutline = true
         }
@@ -425,7 +426,7 @@ internal class FriendPhotoScreen(
                     picture.scaleX = scale
                     picture.scaleY = scale
                 } else {
-                    picture.animate().scaleX(scale).scaleY(scale).setDuration(155).setInterpolator(settle).start()
+                    picture.animate().scaleX(scale).scaleY(scale).setDuration(StateMotion).setInterpolator(settle).start()
                 }
                 pictureChecked = check.isChecked
             }

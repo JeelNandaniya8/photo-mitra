@@ -38,7 +38,7 @@ internal class PhotoGestures(
         surface.animate().cancel()
         if(smooth && ValueAnimator.areAnimatorsEnabled()) {
             surface.animate().scaleX(s).scaleY(s).translationX(x).translationY(y)
-                .setDuration(210).setInterpolator(settle).start()
+                .setDuration(PageMotion).setInterpolator(settle).start()
         } else {
             surface.scaleX=s; surface.scaleY=s
             surface.translationX=x; surface.translationY=y
@@ -143,11 +143,20 @@ internal class PhotoGestures(
             override fun onInitializeAccessibilityNodeInfo(host:View,info:android.view.accessibility.AccessibilityNodeInfo){
                 super.onInitializeAccessibilityNodeInfo(host,info)
                 info.isClickable=true
+                if (image.drawable != null) {
+                    info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                        R.id.preview_zoom,context.getString(if(zoom > 1f) R.string.preview_reset else R.string.preview_magnify)))
+                }
                 info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
                     android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK,"Toggle controls"))
             }
             override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean {
                 if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) return host.performClick()
+                if (action == R.id.preview_zoom && image.drawable != null) {
+                    transform(if (zoom > 1f) 1f else 2.5f,0f,0f,true)
+                    image.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+                    return true
+                }
                 return super.performAccessibilityAction(host,action,args)
             }
         }

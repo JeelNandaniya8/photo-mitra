@@ -29,8 +29,8 @@
     <string name="close_preview">Close preview</string>
     <string name="preview_failed">This photo is no longer accessible.</string>
     <plurals name="photo_count">
-        <item quantity="one">%1$d photo on this page</item>
-        <item quantity="other">%1$d photos on this page</item>
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
     </plurals>
     <string name="permission_title">Let this phone find photos</string>
     <string name="permission_body">Choose selected photos or your whole library. Photo Mitra checks only the photos you allow. You can change access in Android settings.</string>
